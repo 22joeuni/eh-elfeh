@@ -219,7 +219,7 @@ h1{font-family:Baloo;font-size:38px;line-height:1.34;margin:4px 0 0;padding-top:
 .scorebar .val{display:flex;align-items:baseline;gap:6px}
 .scorebar b{font-family:Cairo;font-size:22px;font-weight:900;color:var(--red);line-height:1}
 .scorebar i{font-style:normal;font-size:13px;font-weight:900;color:var(--dim)}
-.qcard .shot img{width:100%;height:auto;max-height:30vh;object-fit:cover;object-position:center;display:block}
+.qcard .shot img{width:100%;height:auto;max-height:30vh;object-fit:contain;object-position:center;display:block;margin:0 auto}
 .answer .shot.big img{max-height:30vh;width:auto;max-width:100%;object-fit:contain;margin:0 auto;display:block}
 @media (max-height:760px){.qcard .shot img{max-height:26vh}.answer .shot.big img{max-height:24vh}
   .qcard .prompt{font-size:26px}h1{font-size:32px}.mode .name{font-size:23px}}
