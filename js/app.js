@@ -41,6 +41,8 @@ function backBtn() { return '<button class="back" data-act="home">‹ الرئي
 
 function renderHome() {
   S.mode = null;
+  if (S.timer) { clearInterval(S.timer); S.timer = null; }
+  if (S.wl) { try { S.wl.release(); } catch (e) {} S.wl = null; }
   const counts = { 'مثل': ALL.filter(x => x.cat === 'مثل').length, 'فيلم': ALL.filter(x => x.cat === 'فيلم').length,
     'مين قال': ALL.filter(x => x.cat === 'مين قال').length, 'فزورة': ALL.filter(x => x.cat === 'فزورة').length };
   app.innerHTML =
@@ -56,6 +58,7 @@ function renderHome() {
       '<button class="mode" data-act="mode" data-mode="single"><h2><span class="num">١</span> سينجل</h2><p>انت لوحدك. سؤال ورا سؤال، امسح واكشف، واحسب لنفسك.</p></button>' +
       '<button class="mode" data-act="mode" data-mode="judge"><h2><span class="num">٢</span> حكم ماسك الموبايل</h2><p>واحد بيقرا الأسئلة على القاعدة، وشايف الإجابة معاه. هو اللي بيحسب مين عرف.</p></button>' +
       '<button class="mode" data-act="mode" data-mode="pass"><h2><span class="num">٣</span> الموبايل قدام الكل</h2><p>الموبايل بيلف على اللاعبين. كل واحد يشوف سؤاله لوحده وبعدها يسلّمه.</p></button>' +
+      '<button class="mode" data-act="mode" data-mode="nowords"><h2><span class="num">٤</span> بدون كلام</h2><p>فريقين. واحد بيشرح الإفيه بإيديه من غير كلام، وفريقه يخمّن قبل ما الوقت يخلص.</p></button>' +
     '</div>' +
     '<p class="foot">النسخة الأولى نص بس. الصور والأصوات وفيديوهات التيك توك هتتضاف في النسخة الجاية.</p>';
 }
@@ -278,6 +281,106 @@ function renderBoard(final) {
     '</div>';
 }
 
+/* ---------- بدون كلام ---------- */
+const TEAM_NAMES = ['فريق أ', 'فريق ب'];
+function fmtSec(s) { return num(Math.max(0, s)) + ' ث'; }
+function keepAwake() {
+  try { if ('wakeLock' in navigator && !S.wl) navigator.wakeLock.request('screen').then(w => { S.wl = w; }).catch(() => {}); } catch (e) {}
+}
+function startNoWords() {
+  S.mode = 'nowords'; S.teams = [0, 0]; S.team = 0; S.nwIdx = 0;
+  S.seconds = S.seconds || 60;
+  S.deck = deckFor(S.cat, 999);
+  if (!S.deck.length) { toast('مفيش أسئلة في القسم ده'); return; }
+  renderNoWordsSetup();
+}
+function renderNoWordsSetup() {
+  app.innerHTML = topbar(backBtn(), '<span class="pill">' + esc(S.cat) + '</span>') +
+    '<h1>بدون كلام</h1>' +
+    '<p class="lede">فريقين. واحد بيشرح الإفيه بإيديه، من غير كلام ولا كتابة ولا حروف. فريقه يخمّن قبل ما الوقت يخلص، وبعد كل دور الدور يروح للفريق التاني.</p>' +
+    '<div class="setup"><span>مدة الدور</span><div class="stepper">' +
+    '<button data-act="nw-minus" aria-label="أقل">−</button><span class="n">' + fmtSec(S.seconds) + '</span>' +
+    '<button data-act="nw-plus" aria-label="أكتر">+</button></div></div>' +
+    '<p class="foot" style="padding-top:12px">الشرّاح بيشوف الإفيه لوحده، والشاشة بتتغطى قبل ما الدور يبدأ.</p>' +
+    '<div class="btnrow" style="margin-top:16px"><button class="btn primary" data-act="nw-go">يلا بينا</button></div>';
+}
+function nwTurnStart() {
+  app.innerHTML = topbar(backBtn(), '<span class="pill">' + num(S.teams[0]) + ' - ' + num(S.teams[1]) + '</span>') +
+    '<div class="pass-screen"><div class="who">الدور على</div><div class="name">' + TEAM_NAMES[S.team] + '</div>' +
+    '<p class="note">الشرّاح ياخد الموبايل لوحده ويشوف الإفيه. ممنوع الكلام والكتابة والإشارة للحروف.</p>' +
+    '<button class="btn primary" data-act="nw-card" style="width:100%;max-width:320px">وريني الإفيه (للشرّاح بس)</button></div>';
+}
+function nwExplainerCard() {
+  const it = S.deck[S.nwIdx % S.deck.length];
+  app.innerHTML = topbar('<span class="pill">للشرّاح بس</span>', '<span class="pill">' + TEAM_NAMES[S.team] + '</span>') +
+    '<div class="game"><div class="qcard"><span class="tag">' + esc(it.cat) + '</span>' +
+    '<p class="prompt">' + esc(it.prompt) + '</p>' +
+    '<div class="judge answerbox" style="margin-top:12px"><span class="lbl">الإجابة</span>' +
+    '<span class="val">' + esc(it.answer) + '</span>' + (it.src ? '<span class="film">' + esc(it.src) + '</span>' : '') + '</div></div>' +
+    '<p class="meta">متوريهاش لحد. اقراها كويس وبعدين أخفي الشاشة.</p>' +
+    '<button class="btn primary" data-act="nw-cover">تمام، أخفي الشاشة</button></div>';
+}
+function nwCover() {
+  app.innerHTML = '<div class="cover"><div class="cover-inner">' +
+    '<div class="who">الموبايل في إيد الشرّاح بس</div>' +
+    '<div class="big">' + TEAM_NAMES[S.team] + '</div>' +
+    '<p class="note">الشاشة مقفولة عن الفريق. لما يكون جاهز، دوس ابدأ والوقت هيجري.</p>' +
+    '<button class="btn primary" data-act="nw-start" style="width:100%;max-width:320px">ابدأ ' + fmtSec(S.seconds) + '</button>' +
+    '</div></div>';
+}
+function nwRound() {
+  S.nwScore = 0; S.remaining = S.seconds; S.nwRunning = true;
+  keepAwake();
+  paintRound();
+  if (S.timer) clearInterval(S.timer);
+  S.timer = setInterval(function () {
+    S.remaining--;
+    if (S.remaining <= 0) { S.remaining = 0; paintTimer(); return nwEndTurn(); }
+    paintTimer();
+  }, 1000);
+}
+function paintRound() {
+  const it = S.deck[S.nwIdx % S.deck.length];
+  app.innerHTML = '<div class="game">' +
+    '<div class="roundtop"><div class="timer" id="timer">' + fmtSec(S.remaining) + '</div>' +
+    '<div class="pill" id="nwscore">' + TEAM_NAMES[S.team] + ' · ' + num(S.nwScore) + '</div></div>' +
+    '<div class="bar"><i id="bar" style="width:100%"></i></div>' +
+    '<div class="qcard"><span class="tag" id="nwtag">' + esc(it.cat) + '</span>' +
+    '<p class="prompt" id="nwprompt">' + esc(it.prompt) + '</p></div>' +
+    '<div class="btnrow"><button class="btn no" data-act="nw-skip">عدّيها</button>' +
+    '<button class="btn ok" data-act="nw-hit">عرفوها</button></div>' +
+    '<button class="btn ghost" data-act="nw-end">اقفل الدور</button></div>';
+}
+function paintTimer() {
+  const t = document.getElementById('timer');
+  if (t) { t.textContent = fmtSec(S.remaining); t.className = 'timer' + (S.remaining <= 10 ? ' low' : ''); }
+  const b = document.getElementById('bar');
+  if (b) b.style.width = Math.max(0, Math.min(100, S.remaining / S.seconds * 100)) + '%';
+}
+function nwNext(hit) {
+  if (hit) { S.nwScore++; S.teams[S.team]++; }
+  S.nwIdx++;
+  const it = S.deck[S.nwIdx % S.deck.length];
+  const p = document.getElementById('nwprompt'), tg = document.getElementById('nwtag'), sc = document.getElementById('nwscore');
+  if (p) p.textContent = it.prompt;
+  if (tg) tg.textContent = it.cat;
+  if (sc) sc.textContent = TEAM_NAMES[S.team] + ' · ' + num(S.nwScore);
+  if (navigator.vibrate) { try { navigator.vibrate(hit ? 18 : 8); } catch (e) {} }
+}
+function nwEndTurn() {
+  if (S.timer) { clearInterval(S.timer); S.timer = null; }
+  if (S.wl) { try { S.wl.release(); } catch (e) {} S.wl = null; }
+  const played = S.team, other = played === 0 ? 1 : 0;
+  app.innerHTML = topbar(backBtn(), '') +
+    '<h1>خلص الدور</h1>' +
+    '<p class="lede">' + TEAM_NAMES[played] + ' جاب ' + num(S.nwScore) + ' في الدور ده.</p>' +
+    '<div class="board">' +
+    '<div class="row' + (S.teams[0] >= S.teams[1] && S.teams[0] > 0 ? ' win' : '') + '"><span>' + TEAM_NAMES[0] + '</span><b>' + num(S.teams[0]) + '</b></div>' +
+    '<div class="row' + (S.teams[1] > S.teams[0] ? ' win' : '') + '"><span>' + TEAM_NAMES[1] + '</span><b>' + num(S.teams[1]) + '</b></div></div>' +
+    '<div class="btnrow" style="margin-top:16px"><button class="btn ghost" data-act="home">الرئيسية</button>' +
+    '<button class="btn primary" data-act="nw-next">دور ' + TEAM_NAMES[other] + '</button></div>';
+}
+
 /* ---------- التوجيه ---------- */
 document.addEventListener('click', function (e) {
   const el = e.target.closest('[data-act]'); if (!el) return;
@@ -288,6 +391,7 @@ document.addEventListener('click', function (e) {
     const m = el.dataset.mode;
     if (m === 'single') return startSingle();
     if (m === 'judge') return startJudge();
+    if (m === 'nowords') return startNoWords();
     return startPass();
   }
   if (act === 'hint') { const h = el.parentNode.querySelector('.hint'); if (h) h.hidden = !h.hidden; return; }
@@ -305,6 +409,16 @@ document.addEventListener('click', function (e) {
   if (act === 'p-next') { S.round++; return renderHandoff(); }
   if (act === 'p-final') return renderBoard(true);
   if (act === 'p-restart') { S.players = Array.from({ length: S.n }, () => ({ score: 0 })); S.round = 1; S.turn = 0; return renderHandoff(); }
+  if (act === 'nw-minus') { S.seconds = Math.max(30, (S.seconds || 60) - 15); return renderNoWordsSetup(); }
+  if (act === 'nw-plus') { S.seconds = Math.min(180, (S.seconds || 60) + 15); return renderNoWordsSetup(); }
+  if (act === 'nw-go') return nwTurnStart();
+  if (act === 'nw-card') return nwExplainerCard();
+  if (act === 'nw-cover') return nwCover();
+  if (act === 'nw-start') return nwRound();
+  if (act === 'nw-hit') return nwNext(true);
+  if (act === 'nw-skip') return nwNext(false);
+  if (act === 'nw-end') return nwEndTurn();
+  if (act === 'nw-next') { S.team = S.team === 0 ? 1 : 0; return nwTurnStart(); }
 });
 
 renderHome();

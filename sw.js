@@ -1,4 +1,4 @@
-const CACHE = 'eh-elfeh-v2';
+const CACHE = 'eh-elfeh-v3';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/content.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', e => {
