@@ -2,188 +2,136 @@
 /* ايه الإفيه - تطبيق صفحة واحدة */
 const $ = (s, el) => (el || document).querySelector(s);
 const app = document.getElementById('app');
-const ALL = (window.ITEMS || []).filter(x => !x.placeholder);
-const MEDIA = (window.ITEMS || []).filter(x => x.placeholder);
-const CATS = ['الكل', 'مثل', 'فيلم', 'مين قال', 'فزورة', 'ميديا'];
-const AR = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+const ALL = (window.ITEMS || []).slice();
+const CATS = ['الكل', 'مثل', 'فيلم', 'مين قال', 'فزورة', 'ميم', 'جملة'];
+const AR = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 const num = n => String(n).replace(/\d/g, d => AR[+d]);
-
-const S = { cat: 'الكل', mode: null, deck: [], i: 0, score: 0, correct: 0, asked: 0,
-  players: [], turn: 0, round: 1, perRound: 1 };
+const S = {
+  cat: 'الكل', mode: null, deck: [], i: 0, score: 0, correct: 0, asked: 0,
+  players: [], scores: [], turn: 0, round: 1, n: 4, seconds: 60,
+  team: 0, teams: [0, 0], nwHits: 0, nwSkips: 0, timer: null, left: 0, locked: false, wakeLock: null
+};
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 function shuffle(a) {
   const x = a.slice();
-  for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; }
+  for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = x[i]; x[i] = x[j]; x[j] = t; }
   return x;
 }
-function pool(cat) {
-  if (cat === 'ميديا') return MEDIA.slice();
-  if (cat === 'الكل') return ALL.slice();
-  return ALL.filter(x => x.cat === cat);
-}
-function deckFor(cat, n) {
-  const p = shuffle(pool(cat));
-  return p.slice(0, Math.min(n, p.length));
-}
+function pool(cat) { return cat === 'الكل' ? ALL.slice() : ALL.filter(x => x.cat === cat); }
+function deckFor(cat, n) { const p = shuffle(pool(cat)); return p.slice(0, Math.min(n, p.length)); }
+function sfx(name) { try { if (window.SFX && window.SFX[name]) window.SFX[name](); } catch (e) {} }
+function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
 function toast(msg) {
   let t = $('.toast');
   if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
   t.textContent = msg; t.classList.add('show');
-  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1700);
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800);
 }
-function topbar(right, left) {
-  return '<div class="topbar"><div>' + (right || '') + '</div><div>' + (left || '') + '</div></div>';
+
+const CONFETTI_COLORS = ['#D2232A', '#1E7F72', '#E0A03C', '#14201F', '#B4372C', '#EFE0BE'];
+function confetti(n) {
+  const wrap = document.createElement('div');
+  wrap.className = 'confetti';
+  const k = n || 46;
+  for (let i = 0; i < k; i++) {
+    const s = document.createElement('i');
+    s.className = 'conf';
+    s.style.left = (Math.random() * 100) + '%';
+    s.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+    s.style.setProperty('--x', (Math.random() * 120 - 60) + 'px');
+    s.style.setProperty('--rot', (Math.random() * 720 - 360) + 'deg');
+    s.style.setProperty('--d', (0.9 + Math.random() * 0.7) + 's');
+    s.style.animationDelay = (Math.random() * 0.25) + 's';
+    s.style.width = (6 + Math.random() * 7) + 'px';
+    s.style.height = (9 + Math.random() * 9) + 'px';
+    wrap.appendChild(s);
+  }
+  document.body.appendChild(wrap);
+  setTimeout(() => wrap.remove(), 1900);
 }
+
+function soundBtn() {
+  const m = window.SFX && window.SFX.isMuted();
+  return '<button class="soundbtn" id="sndbtn" data-act="sound" aria-label="' + (m ? 'شغّل الصوت' : 'اقفل الصوت') + '">' + (m ? 'صامت' : 'صوت') + '</button>';
+}
+function brand() { return '<div class="brand">ايه <em>الإفيه</em></div>'; }
 function backBtn() { return '<button class="back" data-act="home">‹ الرئيسية</button>'; }
+function pill(txt, cls) { return '<span class="pill' + (cls ? ' ' + cls : '') + '">' + txt + '</span>'; }
+function topbar(right, left) { return '<div class="topbar"><div>' + (right || brand()) + '</div><div>' + (left || '') + '</div></div>'; }
+function screen(html) {
+  app.innerHTML = soundBtn() + '<div class="screen">' + html + '</div>';
+  window.scrollTo(0, 0);
+}
+function bump(el) { if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+
+/* ---------- قطع الوسائط ---------- */
+function shot(src, cls) {
+  if (!src) return '';
+  return '<div class="shot' + (cls ? ' ' + cls : '') + '"><img src="' + esc(src) + '" alt=""></div>';
+}
+function ansbox(it, big) {
+  return '<div class="ansbox' + (big ? ' big' : '') + '"><span class="lbl">الإجابة</span><span class="val">' + esc(it.answer) + '</span>' +
+    (it.src ? '<span class="src">' + esc(it.src) + '</span>' : '') + '</div>';
+}
+function videoCard(it) {
+  const v = it.video || {};
+  const url = 'https://www.youtube.com/watch?v=' + v.id + (v.start ? '&t=' + v.start + 's' : '');
+  return '<div class="vid" data-act="play" data-id="' + esc(v.id) + '" data-start="' + (v.start || 0) + '" data-end="' + (v.end || 0) + '">' +
+    '<div class="playarea">' + shot(it.reveal, 'poster') +
+    '<button class="playbtn" type="button">▶ شغّل الفيديو</button></div>' +
+    '<a class="vidlink" href="' + esc(url) + '" target="_blank" rel="noopener">مش شغال؟ افتحه على يوتيوب</a></div>';
+}
+function mediaBlock(it) {
+  if (it.video) return videoCard(it);
+  if (it.reveal) return shot(it.reveal, 'big');
+  return '';
+}
+
+/* ---------- الرئيسية ---------- */
+const MODES = [
+  { key: 'single', cls: 'm1', n: '١', ico: '', name: 'سينجل بائس', desc: 'لوحدك مع الموبايل. اكشف الإجابة وقول عرفت ولا لأ.' },
+  { key: 'judge', cls: 'm2', n: '٢', ico: '', name: 'الحكم نو فير', desc: 'انت الحكم. بتقرا السؤال والإجابة، وبتقرر مين عرف.' },
+  { key: 'pass', cls: 'm3', n: '٣', ico: '', name: 'عالمكشوف', desc: 'الموبايل بيلف. كل واحد يمسح بإيده ويكشف إجابته.' },
+  { key: 'nowords', cls: 'm4', n: '٤', ico: '', name: 'صوتك ميطلعش', desc: 'فريقين. شرح بالإيماء بس، والوقت بيجري.' }
+];
 
 function renderHome() {
   S.mode = null;
-  if (S.timer) { clearInterval(S.timer); S.timer = null; }
-  if (S.wl) { try { S.wl.release(); } catch (e) {} S.wl = null; }
-  const counts = { 'مثل': ALL.filter(x => x.cat === 'مثل').length, 'فيلم': ALL.filter(x => x.cat === 'فيلم').length,
-    'مين قال': ALL.filter(x => x.cat === 'مين قال').length, 'فزورة': ALL.filter(x => x.cat === 'فزورة').length };
-  app.innerHTML =
-    topbar('<div class="brand">ايه <span>الإفيه</span></div>', '<span class="pill">' + num(ALL.length) + ' سؤال</span>') +
-    '<h1>امسح بإيدك،<br>والإجابة تبان.</h1>' +
-    '<p class="lede">أمثال مصرية وإفيهات أفلام وفزازير. موبايل واحد، والأجوبة تحت الفويل.</p>' +
-    '<div class="chips">' + CATS.map(c =>
-      '<button class="chip" data-act="cat" data-cat="' + esc(c) + '" aria-pressed="' + (S.cat === c) + '">' + esc(c) +
-      (c !== 'الكل' && c !== 'ميديا' ? ' <span style="opacity:.55">' + num(counts[c]) + '</span>' : '') + '</button>').join('') +
-    '</div>' +
-    '<div class="section-label">اختار طريقة اللعب</div>' +
-    '<div class="modes">' +
-      '<button class="mode" data-act="mode" data-mode="single"><h2><span class="num">١</span> سينجل</h2><p>انت لوحدك. سؤال ورا سؤال، امسح واكشف، واحسب لنفسك.</p></button>' +
-      '<button class="mode" data-act="mode" data-mode="judge"><h2><span class="num">٢</span> حكم ماسك الموبايل</h2><p>واحد بيقرا الأسئلة على القاعدة، وشايف الإجابة معاه. هو اللي بيحسب مين عرف.</p></button>' +
-      '<button class="mode" data-act="mode" data-mode="pass"><h2><span class="num">٣</span> الموبايل قدام الكل</h2><p>الموبايل بيلف على اللاعبين. كل واحد يشوف سؤاله لوحده وبعدها يسلّمه.</p></button>' +
-      '<button class="mode" data-act="mode" data-mode="nowords"><h2><span class="num">٤</span> بدون كلام</h2><p>فريقين. واحد بيشرح الإفيه بإيديه من غير كلام، وفريقه يخمّن قبل ما الوقت يخلص.</p></button>' +
-    '</div>' +
-    '<p class="foot">النسخة الأولى نص بس. الصور والأصوات وفيديوهات التيك توك هتتضاف في النسخة الجاية.</p>';
+  const counts = {};
+  CATS.forEach(c => { counts[c] = pool(c).length; });
+  const chips = CATS.map(c =>
+    '<button class="chip' + (S.cat === c ? ' on' : '') + '" data-act="cat" data-cat="' + esc(c) + '">' +
+    esc(c) + (c !== 'الكل' ? '<b>' + num(counts[c]) + '</b>' : '') + '</button>').join('');
+  const cards = MODES.map(m =>
+    '<button class="mode ' + m.cls + '" data-act="mode" data-mode="' + m.key + '">' +
+    '<span class="band"><span class="n">' + m.n + '</span><span class="ic"></span></span>' +
+    '<span class="body"><span class="txt"><span class="name">' + m.name + '</span>' +
+    '<span class="desc">' + m.desc + '</span></span></span></button>').join('');
+  screen(
+    topbar(brand(), pill(num(ALL.length) + ' سؤال')) +
+    '<div class="hero"><h1>امسح. اكشف.<br>واضحك.</h1><div class="sub">' + num(ALL.length) + ' سؤال مصري في أربع ألعاب</div></div>' +
+    '<div class="chips">' + chips + '</div>' +
+    '<div class="modes">' + cards + '</div>' +
+    '<p class="foot">أمثال وجمل وميمز. شغالة أوفلاين وبتتثبّت على الشاشة.</p>'
+  );
 }
 
+/* ---------- كارت السؤال ---------- */
 function qCard(it, opts) {
   opts = opts || {};
-  const media = it.media && it.placeholder
-    ? '<div class="media-slot">مكان ' + (it.media.type === 'video' ? 'فيديو' : it.media.type === 'audio' ? 'صوت' : 'صورة') +
-      ' لسه فاضي<br><code>' + esc(it.media.src) + '</code></div>' : '';
-  return '<div class="qcard">' +
-    '<span class="tag">' + esc(it.cat) + '</span>' +
-    '<p class="prompt">' + esc(it.prompt) + '</p>' +
-    (it.hint ? '<button class="hintbtn" data-act="hint">محتاج تلميح؟</button><p class="hint" hidden>' + esc(it.hint) + '</p>' : '') +
-    (opts.open ? openAnswer(it) : scratchAnswer(it)) +
-    media + '</div>';
-}
-function openAnswer(it) {
-  return '<div class="judge answerbox" style="margin-top:14px"><span class="lbl">الإجابة (للحكم بس)</span>' +
-    '<span class="val">' + esc(it.answer) + '</span>' +
-    (it.src ? '<span class="film">' + esc(it.src) + '</span>' : '') + '</div>';
-}
-function scratchAnswer(it) {
-  return '<div class="scratch" data-scratch>' +
-    '<div class="answer"><span class="lbl">الإجابة</span><span class="val">' + esc(it.answer) + '</span>' +
-    (it.src ? '<span class="film">' + esc(it.src) + '</span>' : '') + '</div>' +
-    '<canvas></canvas></div>' +
-    '<div class="btnrow" style="margin-top:10px">' +
-    '<button class="btn small ghost" data-act="reset">امسح تاني</button>' +
-    '<button class="btn small ghost" data-act="reveal">اكشف</button></div>';
+  const hint = it.hint ? '<p class="hint">' + esc(it.hint) + '</p>' : '';
+  return '<div class="qcard' + (opts.open ? ' judge' : '') + '">' +
+    '<div class="band"><span>' + esc(it.cat || 'سؤال') + '</span><span>' + esc(opts.label || 'ايه الإفيه') + '</span></div>' +
+    '<div class="body">' + shot(it.img) +
+    '<p class="prompt">' + esc(it.prompt) + '</p>' + hint +
+    (opts.open ? ansbox(it, true) : '') + '</div></div>';
 }
 
-function mountScratch(scope, onReveal) {
-  const wrap = $('.scratch', scope); if (!wrap) return;
-  const canvas = $('canvas', wrap), note = $('.scratch-note', wrap);
-  const ctx = canvas.getContext('2d');
-  let drawing = false, last = null, done = false, lastCheck = 0;
-
-  function paint() {
-    const r = wrap.getBoundingClientRect();
-    const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, '#e8c37e'); g.addColorStop(.42, '#b8873c'); g.addColorStop(.7, '#ddb369'); g.addColorStop(1, '#8d6227');
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 240; i++) {
-      ctx.fillStyle = 'rgba(255,255,255,' + (Math.random() * .16).toFixed(3) + ')';
-      ctx.beginPath(); ctx.arc(Math.random() * w, Math.random() * h, Math.random() * 1.7 + .3, 0, 7); ctx.fill();
-    }
-    const sh = ctx.createLinearGradient(0, 0, w, 0);
-    sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(.5, 'rgba(255,255,255,.20)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = sh; ctx.fillRect(0, h * .18, w, h * .2);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(40,27,9,.6)';
-    ctx.font = '700 15px "Noto Kufi Arabic","Cairo",system-ui,sans-serif';
-    ctx.fillText('امسح بإيدك', w / 2, h / 2 - 9);
-    ctx.font = '400 12px "Noto Kufi Arabic",system-ui,sans-serif';
-    ctx.fillText('الإجابة تحت الفويل', w / 2, h / 2 + 14);
-  }
-  function pt(e) {
-    const r = canvas.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  }
-  function erase(p) {
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.lineWidth = 46; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.arc(p.x, p.y, 23, 0, 7); ctx.fill();
-    if (last) { ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); }
-    last = p;
-  }
-  function coverage() {
-    const step = 14;
-    let data;
-    try { data = ctx.getImageData(0, 0, canvas.width, canvas.height).data; } catch (e) { return 0; }
-    let clear = 0, total = 0;
-    for (let y = 0; y < canvas.height; y += step) for (let x = 0; x < canvas.width; x += step) {
-      total++; if (data[(y * canvas.width + x) * 4 + 3] < 24) clear++;
-    }
-    return total ? clear / total : 0;
-  }
-  function reveal() {
-    if (done) return; done = true;
-    canvas.classList.add('gone');
-    if (navigator.vibrate) { try { navigator.vibrate(14); } catch (e) {} }
-    if (note) note.style.opacity = '0';
-    wrap.classList.add('revealed');
-    if (onReveal) onReveal();
-  }
-  function check() {
-    const t = performance.now();
-    if (t - lastCheck < 170) return;
-    lastCheck = t;
-    if (coverage() > .55) reveal();
-  }
-  canvas.addEventListener('pointerdown', e => {
-    if (done) return;
-    e.preventDefault(); drawing = true; last = null;
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-    erase(pt(e)); check();
-  });
-  canvas.addEventListener('pointermove', e => {
-    if (!drawing || done) return;
-    e.preventDefault(); erase(pt(e)); check();
-  });
-  const stop = () => { drawing = false; last = null; };
-  canvas.addEventListener('pointerup', stop);
-  canvas.addEventListener('pointercancel', stop);
-  canvas.addEventListener('pointerleave', stop);
-  wrap._reset = function () { done = false; last = null; paint(); canvas.classList.remove('gone'); if (note) note.style.opacity = ''; };
-  wrap._reveal = reveal;
-  paint();
-  window.addEventListener('resize', () => { if (!done) paint(); });
-}
-function wireQuestion(scope) {
-  mountScratch(scope, null);
-  const box = $('.scratch', scope);
-  const resetBtn = $('[data-act="reset"]', scope);
-  const revealBtn = $('[data-act="reveal"]', scope);
-  if (resetBtn && box) resetBtn.onclick = () => box._reset();
-  if (revealBtn && box) revealBtn.onclick = () => box._reveal();
-}
-
-/* ---------- سينجل ---------- */
+/* ---------- سينجل بائس ---------- */
 function startSingle() {
   S.mode = 'single'; S.deck = deckFor(S.cat, 10); S.i = 0; S.score = 0;
   if (!S.deck.length) { toast('مفيش أسئلة في القسم ده'); return; }
@@ -192,246 +140,407 @@ function startSingle() {
 function renderSingle() {
   if (S.i >= S.deck.length) return renderSingleEnd();
   const it = S.deck[S.i];
-  app.innerHTML = topbar(backBtn(), '<span class="pill">سؤال ' + num(S.i + 1) + ' من ' + num(S.deck.length) + '</span>') +
-    '<div class="game">' + qCard(it) +
-    '<div class="btnrow"><button class="btn no" data-act="s-no">معرفتش</button><button class="btn ok" data-act="s-ok">عرفت</button></div>' +
-    '<div class="meta"><span>عرفت <b>' + num(S.score) + '</b></span><span>' + esc(S.cat) + '</span></div></div>';
-  wireQuestion(app);
+  screen(
+    topbar(backBtn(), pill('سؤال ' + num(S.i + 1) + ' من ' + num(S.deck.length))) +
+    qCard(it) +
+    '<div class="answer hidden" id="ans">' + ansbox(it, true) + mediaBlock(it) + '<span class="tapme">دوس اكشف لما تكون جاهز</span></div>' +
+    '<button class="btn primary" data-act="s-reveal" id="reveal">اكشف الإجابة</button>' +
+    '<div class="btnrow" id="judgebtns" style="display:none">' +
+    '<button class="btn no" data-act="s-no">معرفتش</button>' +
+    '<button class="btn ok" data-act="s-ok">عرفت</button></div>' +
+    '<div class="meta"><span>عرفت لحد دلوقتي</span><b id="score">' + num(S.score) + '</b></div>'
+  );
+}
+function revealSingle() {
+  const a = $('#ans'), b = $('#reveal'), j = $('#judgebtns');
+  if (!a || !a.classList.contains('hidden')) return;
+  a.classList.remove('hidden'); a.classList.add('revealed');
+  if (b) b.style.display = 'none';
+  if (j) j.style.display = 'flex';
+  sfx('stamp'); buzz(14);
+  const v = $('#ans .shot.big');
+  if (v) v.classList.add('grow');
 }
 function renderSingleEnd() {
   const pct = S.deck.length ? Math.round(S.score / S.deck.length * 100) : 0;
   const line = pct >= 80 ? 'جامد، انت بتفهم في الإفيهات.' : pct >= 50 ? 'نص ونص. محتاج جولة تانية.' : 'الموضوع محتاج تدريب يا صاحبي.';
-  app.innerHTML = topbar(backBtn(), '') +
+  if (pct >= 80) { confetti(60); sfx('win'); } else { sfx('tap'); }
+  screen(
+    topbar(backBtn(), '') +
     '<h1>خلصت الجولة</h1><p class="lede">' + esc(line) + '</p>' +
     '<div class="board"><div class="row win"><span>عرفت</span><b>' + num(S.score) + ' من ' + num(S.deck.length) + '</b></div>' +
     '<div class="row"><span>النسبة</span><b>' + num(pct) + '٪</b></div></div>' +
-    '<div class="btnrow" style="margin-top:16px"><button class="btn ghost" data-act="home">الرئيسية</button>' +
-    '<button class="btn primary" data-act="s-again">جولة تانية</button></div>';
+    '<div class="btnrow" style="margin-top:6px"><button class="btn ghost" data-act="home">الرئيسية</button>' +
+    '<button class="btn primary" data-act="s-again">جولة تانية</button></div>'
+  );
 }
 
-/* ---------- حكم ---------- */
+/* ---------- الحكم نو فير ---------- */
 function startJudge() {
   S.mode = 'judge'; S.deck = deckFor(S.cat, 999); S.i = 0; S.correct = 0; S.asked = 0;
   if (!S.deck.length) { toast('مفيش أسئلة في القسم ده'); return; }
   renderJudge();
 }
 function renderJudge() {
-  if (S.i >= S.deck.length) S.deck = S.deck.concat(deckFor(S.cat, 30));
+  if (S.i >= S.deck.length) S.deck = S.deck.concat(deckFor(S.cat, 40));
   const it = S.deck[S.i];
-  app.innerHTML = topbar(backBtn(), '<span class="pill">صح ' + num(S.correct) + ' من ' + num(S.asked) + '</span>') +
-    '<div class="game">' +
-    '<div class="meta"><span>اقرا السؤال بصوت عالي</span><span>سؤال ' + num(S.i + 1) + '</span></div>' +
+  screen(
+    topbar(backBtn(), pill('صح ' + num(S.correct) + ' من ' + num(S.asked), 'teal')) +
+    '<div class="meta"><span>اقرا السؤال بصوت عالي</span><b>سؤال ' + num(S.i + 1) + '</b></div>' +
     qCard(it, { open: true }) +
-    '<div class="btnrow"><button class="btn no" data-act="j-no">محدش عرف</button><button class="btn ok" data-act="j-ok">حد عرف</button></div>' +
-    '<div class="meta"><span>الإجابة اللي فوق للحكم بس، متقولهاش قبل ما تسمع التخمين.</span></div></div>';
-  wireQuestion(app);
+    mediaBlock(it) +
+    '<div class="btnrow"><button class="btn no" data-act="j-no">محدش عرف</button>' +
+    '<button class="btn ok" data-act="j-ok">حد عرف</button></div>' +
+    '<div class="meta"><span>الإجابة اللي فوق ليك انت بس.</span></div>'
+  );
+}
+function judgeAnswer(ok) {
+  S.asked++;
+  if (ok) { S.correct++; sfx('correct'); } else { sfx('wrong'); }
+  S.i++; renderJudge();
 }
 
-/* ---------- الموبايل قدام الكل ---------- */
+/* ---------- عالمكشوف (الموبايل بيلف) ---------- */
 function startPass() {
-  S.mode = 'pass'; S.n = S.n || 4; S.deck = deckFor(S.cat, 999);
-  if (!S.deck.length) { toast('مفيش أسئلة في القسم ده'); return; }
+  S.mode = 'pass';
+  if (!pool(S.cat).length) { toast('مفيش أسئلة في القسم ده'); return; }
   renderPassSetup();
 }
 function renderPassSetup() {
-  app.innerHTML = topbar(backBtn(), '<span class="pill">' + esc(S.cat) + '</span>') +
-    '<h1>كام لاعب؟</h1>' +
-    '<p class="lede">كل واحد هياخد الموبايل لوحده، يمسح ويكشف إجابته ويحسب لنفسه، وبعدها يسلّمه للي بعده.</p>' +
-    '<div class="setup"><span>عدد اللاعبين</span><div class="stepper">' +
-    '<button data-act="p-minus" aria-label="أقل">−</button><span class="n" id="pn">' + num(S.n) + '</span>' +
+  screen(
+    topbar(backBtn(), pill(esc(S.cat))) +
+    '<h1>عالمكشوف</h1>' +
+    '<p class="lede">الموبايل بيلف على اللاعبين. كل واحد ياخده لوحده، يمسح بإيده ويكشف إجابته، ويحسب لنفسه.</p>' +
+    '<div class="setup"><span class="lbl">عدد اللاعبين</span><div class="stepper">' +
+    '<button data-act="p-minus" aria-label="أقل">−</button><span class="n">' + num(S.n) + '</span>' +
     '<button data-act="p-plus" aria-label="أكتر">+</button></div></div>' +
-    '<div class="btnrow" style="margin-top:16px"><button class="btn primary" data-act="p-go">يلا بينا</button></div>';
+    '<button class="btn primary" data-act="p-go" style="margin-top:6px">يلا نبدأ</button>'
+  );
 }
 function passStart() {
-  S.players = Array.from({ length: S.n }, () => ({ score: 0 }));
-  S.turn = 0; S.round = 1; S.i = 0;
+  S.players = []; for (let i = 0; i < S.n; i++) S.players.push('لاعب ' + num(i + 1));
+  S.scores = S.players.map(() => 0); S.turn = 0; S.round = 1;
+  S.deck = deckFor(S.cat, 999);
   renderHandoff();
 }
 function renderHandoff() {
-  app.innerHTML = topbar(backBtn(), '<span class="pill">جولة ' + num(S.round) + '</span>') +
-    '<div class="pass-screen"><div class="who">سلّم الموبايل لـ</div><div class="name">لاعب ' + num(S.turn + 1) + '</div>' +
-    '<p class="note">محدش يبص على الشاشة غير اللي ماسك الموبايل.</p>' +
-    '<button class="btn primary" data-act="p-start" style="width:100%;max-width:300px">أنا لاعب ' + num(S.turn + 1) + '، يلا</button></div>';
+  screen(
+    topbar(backBtn(), pill('جولة ' + num(S.round))) +
+    '<div class="handoff"><div class="who">سلّم الموبايل لـ</div><div class="name">' + esc(S.players[S.turn]) + '</div>' +
+    '<p class="note">محدش يبص معاك. امسح بإيدك على الورق، وبعدها قول عرفت ولا لأ.</p>' +
+    '<button class="btn primary" data-act="p-ready" style="max-width:320px">أنا جاهز</button></div>'
+  );
 }
 function renderPassTurn() {
-  if (S.i >= S.deck.length) S.deck = S.deck.concat(deckFor(S.cat, 30));
-  const it = S.deck[S.i];
-  app.innerHTML = topbar('<span class="pill">لاعب ' + num(S.turn + 1) + '</span>', '<span class="pill">جولة ' + num(S.round) + '</span>') +
-    '<div class="game">' + qCard(it) +
-    '<div class="btnrow"><button class="btn no" data-act="p-no">معرفتش</button><button class="btn ok" data-act="p-ok">عرفت</button></div>' +
-    '<div class="meta"><span>لوحدك دلوقتي. امسح واكشف، وبعدين احسب لنفسك.</span></div></div>';
-  wireQuestion(app);
+  const it = S.deck[S.turn % S.deck.length];
+  screen(
+    topbar(pill(esc(S.players[S.turn]), 'red'), pill('جولة ' + num(S.round))) +
+    qCard(it) +
+    '<div class="scratch" id="sc">' +
+    '<div class="under">' + (it.reveal && !it.video ? shot(it.reveal, 'underimg') : '') + ansbox(it, true) + '</div>' +
+    '<canvas id="scv"></canvas></div>' +
+    '<div class="btnrow" id="passbtns" style="display:none">' +
+    '<button class="btn no" data-act="p-miss">معرفتش</button>' +
+    '<button class="btn ok" data-act="p-hit">عرفت</button></div>' +
+    '<button class="btn ghost sm" id="skipscratch" data-act="p-skip">مش عارف تمسح؟ دوس هنا</button>' +
+    '<div class="meta"><span>امسح الورق بإيدك</span><b>' + esc(S.players[S.turn]) + '</b></div>'
+  );
+  S.locked = false;
+  requestAnimationFrame(() => mountScratch());
+}
+function scratchDone() {
+  if (S.locked) return;
+  S.locked = true;
+  const cv = $('#scv'), btns = $('#passbtns'), sk = $('#skipscratch');
+  if (cv) cv.classList.add('gone');
+  if (btns) btns.style.display = 'flex';
+  if (sk) sk.style.display = 'none';
+  sfx('stamp'); buzz(14);
+}
+function mountScratch() {
+  const wrap = $('#sc'), cv = $('#scv');
+  if (!wrap || !cv) return;
+  const rect = wrap.getBoundingClientRect();
+  const w = Math.max(1, Math.round(rect.width)), h = Math.max(1, Math.round(rect.height));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#EFE0BE'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = 'rgba(20,32,31,.10)';
+  for (let y = 6; y < h; y += 9) for (let x = 6; x < w; x += 9) { ctx.beginPath(); ctx.arc(x, y, 1.1, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(20,32,31,.18)'; ctx.lineWidth = 3;
+  ctx.strokeRect(10, 10, w - 20, h - 20);
+  ctx.fillStyle = 'rgba(20,32,31,.62)';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '900 17px Cairo, system-ui, sans-serif';
+  ctx.fillText('امسح بإيدك', w / 2, h / 2 - 8);
+  ctx.font = '900 12px Cairo, system-ui, sans-serif';
+  ctx.fillText('كشف الإجابة', w / 2, h / 2 + 16);
+
+  const cell = 22, cols = Math.ceil(w / cell), rows = Math.ceil(h / cell);
+  const seen = new Set(); const total = cols * rows;
+  let drawing = false, last = null;
+
+  function mark(x, y, r) {
+    const x0 = Math.max(0, Math.floor((x - r) / cell)), x1 = Math.min(cols - 1, Math.floor((x + r) / cell));
+    const y0 = Math.max(0, Math.floor((y - r) / cell)), y1 = Math.min(rows - 1, Math.floor((y + r) / cell));
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) seen.add(cy * cols + cx);
+  }
+  function erase(x, y) {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath(); ctx.arc(x, y, 24, 0, 7); ctx.fill();
+    if (last) { ctx.lineWidth = 48; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(0,0,0,1)'; ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(x, y); ctx.stroke(); }
+    ctx.globalCompositeOperation = 'source-over';
+    mark(x, y, 26);
+    last = { x: x, y: y };
+    if (seen.size / total >= 0.5) scratchDone();
+  }
+  function pos(e) {
+    const r = cv.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault(); drawing = true; last = null;
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    const p = pos(e); erase(p.x, p.y); sfx('erase');
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drawing) return; e.preventDefault();
+    const p = pos(e); erase(p.x, p.y);
+  });
+  cv.addEventListener('pointerup', e => { drawing = false; last = null; });
+  cv.addEventListener('pointercancel', () => { drawing = false; last = null; });
+}
+function passScore(hit) {
+  S.scores[S.turn] += hit ? 1 : 0;
+  if (hit) { sfx('correct'); buzz(18); } else { sfx('wrong'); }
+  nextTurn();
 }
 function nextTurn() {
-  S.i++; S.turn++;
+  S.turn++;
   if (S.turn >= S.players.length) { S.turn = 0; return renderBoard(false); }
   renderHandoff();
 }
 function renderBoard(final) {
-  const rows = S.players.map((p, i) => ({ i, score: p.score })).sort((a, b) => b.score - a.score);
-  const top = rows.length ? rows[0].score : 0;
-  app.innerHTML = topbar(backBtn(), '<span class="pill">جولة ' + num(S.round) + '</span>') +
-    '<h1>' + (final ? 'النتيجة النهائية' : 'نتيجة الجولة') + '</h1>' +
-    '<p class="lede">' + (final ? 'شكراً على اللعب.' : 'اللي بعده جولة تانية، أو اقفل هنا.') + '</p>' +
-    '<div class="board">' + rows.map((r, k) =>
-      '<div class="row' + (r.score === top && top > 0 ? ' win' : '') + '"><span>' + num(k + 1) + '. لاعب ' + num(r.i + 1) + '</span><b>' + num(r.score) + '</b></div>').join('') + '</div>' +
-    '<div class="btnrow" style="margin-top:16px">' +
-    (final ? '<button class="btn ghost" data-act="home">الرئيسية</button>' : '<button class="btn ghost" data-act="p-final">خلصنا</button>') +
-    (final ? '<button class="btn primary" data-act="p-restart">لعبة جديدة</button>' : '<button class="btn primary" data-act="p-next">جولة كمان</button>') +
-    '</div>';
+  const best = Math.max.apply(null, S.scores);
+  const rows = S.players.map((p, i) =>
+    '<div class="row' + (S.scores[i] === best && best > 0 ? ' win' : '') + '"><span>' + esc(p) + '</span><b>' + num(S.scores[i]) + '</b></div>').join('');
+  if (final) {
+    const w = S.players[S.scores.indexOf(best)]; confetti(70); sfx('win');
+    screen(topbar(backBtn(), '') + '<h1>الكسبان: ' + esc(w) + '</h1><div class="board">' + rows + '</div>' +
+      '<div class="btnrow" style="margin-top:10px"><button class="btn ghost" data-act="home">الرئيسية</button>' +
+      '<button class="btn primary" data-act="p-again">لعبة تانية</button></div>');
+    return;
+  }
+  sfx('tap');
+  screen(topbar(backBtn(), pill('جولة ' + num(S.round) + ' خلصت')) +
+    '<h1>النتيجة لحد دلوقتي</h1><div class="board">' + rows + '</div>' +
+    '<div class="btnrow" style="margin-top:10px"><button class="btn ghost" data-act="p-final">اقفل اللعبة</button>' +
+    '<button class="btn primary" data-act="p-nextround">جولة كمان</button></div>');
 }
 
-/* ---------- بدون كلام ---------- */
-const TEAM_NAMES = ['فريق أ', 'فريق ب'];
-function fmtSec(s) { return num(Math.max(0, s)) + ' ث'; }
-function keepAwake() {
-  try { if ('wakeLock' in navigator && !S.wl) navigator.wakeLock.request('screen').then(w => { S.wl = w; }).catch(() => {}); } catch (e) {}
-}
+/* ---------- صوتك ميطلعش ---------- */
 function nwPool() {
-  var src = (S.cat === 'الكل' || S.cat === 'فزورة' || S.cat === 'ميديا') ? ALL.slice() : ALL.filter(x => x.cat === S.cat);
-  var ok = src.filter(x => x.cat !== 'فزورة');
-  S.nwFallback = ok.length !== src.length && S.cat === 'فزورة';
-  if (!ok.length) { S.nwFallback = true; ok = ALL.filter(x => x.cat !== 'فزورة'); }
-  return ok;
+  const ok = r => r.cat !== 'فزورة' && r.cat !== 'جملة';
+  let p = ALL.filter(ok);
+  if (S.cat !== 'الكل') {
+    const narrow = p.filter(r => r.cat === S.cat);
+    if (narrow.length) p = narrow;
+    else toast('القسم ده مش ينفع هنا، جبنالك من الكل');
+  }
+  return p;
 }
 function startNoWords() {
-  S.mode = 'nowords'; S.teams = [0, 0]; S.team = 0; S.nwIdx = 0;
-  S.seconds = S.seconds || 60;
-  S.deck = shuffle(nwPool());
-  if (!S.deck.length) { toast('مفيش أسئلة في القسم ده'); return; }
-  renderNoWordsSetup();
+  S.mode = 'nowords'; S.team = 0; S.teams = [0, 0]; S.round = 1;
+  S.nwDeck = shuffle(nwPool()); S.nwIdx = 0; S.nwStarted = false;
+  if (!S.nwDeck.length) { toast('مفيش أسئلة في القسم ده'); return; }
+  renderNwSetup();
 }
-function renderNoWordsSetup() {
-  app.innerHTML = topbar(backBtn(), '<span class="pill">' + esc(S.cat) + '</span>') +
-    '<h1>بدون كلام</h1>' +
-    '<p class="lede">فريقين. واحد بيشرح الإفيه بإيديه، من غير كلام ولا كتابة ولا حروف. فريقه يخمّن قبل ما الوقت يخلص، وبعد كل دور الدور يروح للفريق التاني.</p>' +
-    '<div class="setup"><span>مدة الدور</span><div class="stepper">' +
-    '<button data-act="nw-minus" aria-label="أقل">−</button><span class="n">' + fmtSec(S.seconds) + '</span>' +
+function renderNwSetup() {
+  screen(
+    topbar(backBtn(), pill(esc(S.cat))) +
+    '<h1>صوتك ميطلعش</h1>' +
+    '<p class="lede">فريقين. واحد بيشرح من غير ما ينطق ولا كلمة، وفريقه بيحزر. الوقت بيجري وانت بتعدّي.</p>' +
+    '<div class="setup"><span class="lbl">وقت الدور</span><div class="stepper">' +
+    '<button data-act="nw-minus" aria-label="أقل">−</button><span class="n">' + num(S.seconds) + '</span>' +
     '<button data-act="nw-plus" aria-label="أكتر">+</button></div></div>' +
-    (S.nwFallback ? '<p class="foot" style="padding-top:12px">الفزازير مش بتنفع بالإيماء، فالوضع ده بياخد من الأمثال والأفيهات بس.</p>' : '') +
-    '<p class="foot" style="padding-top:12px">الشرّاح بيشوف الإفيه لوحده، والشاشة بتتغطى قبل ما الدور يبدأ.</p>' +
-    '<div class="btnrow" style="margin-top:16px"><button class="btn primary" data-act="nw-go">يلا بينا</button></div>';
+    '<button class="btn primary" data-act="nw-go" style="margin-top:6px">يلا نبدأ</button>' +
+    '<div class="meta"><span>٣٠ لـ ١٨٠ ثانية. الافتراضي دقيقة.</span></div>'
+  );
 }
-function nwTurnStart() {
-  app.innerHTML = topbar(backBtn(), '<span class="pill">' + num(S.teams[0]) + ' - ' + num(S.teams[1]) + '</span>') +
-    '<div class="pass-screen"><div class="who">الدور على</div><div class="name">' + TEAM_NAMES[S.team] + '</div>' +
-    '<p class="note">الشرّاح ياخد الموبايل لوحده ويشوف الإفيه. ممنوع الكلام والكتابة والإشارة للحروف.</p>' +
-    '<button class="btn primary" data-act="nw-card" style="width:100%;max-width:320px">وريني الإفيه (للشرّاح بس)</button></div>';
+function renderNwCover() {
+  screen(
+    topbar(backBtn(), pill('جولة ' + num(S.round))) +
+    '<div class="handoff"><div class="who">الدور على</div><div class="name">' + esc(S.team === 0 ? 'فريق أ' : 'فريق ب') + '</div>' +
+    '<p class="note">اللي هيشرح هو اللي يبص على الشاشة. الباقي يقفل عينه لحد ما تقول ابدأ.</p>' +
+    '<button class="btn primary" data-act="nw-ready" style="max-width:320px">أنا جاهز</button></div>'
+  );
 }
-function nwExplainerCard() {
-  const it = S.deck[S.nwIdx % S.deck.length];
-  app.innerHTML = topbar('<span class="pill">للشرّاح بس</span>', '<span class="pill">' + TEAM_NAMES[S.team] + '</span>') +
-    '<div class="game"><div class="qcard"><span class="tag">' + esc(it.cat) + '</span>' +
-    '<p class="prompt">' + esc(it.prompt) + '</p>' +
-    '<div class="judge answerbox" style="margin-top:12px"><span class="lbl">الإجابة</span>' +
-    '<span class="val">' + esc(it.answer) + '</span>' + (it.src ? '<span class="film">' + esc(it.src) + '</span>' : '') + '</div></div>' +
-    '<p class="meta">متوريهاش لحد. اقراها كويس وبعدين أخفي الشاشة.</p>' +
-    '<button class="btn primary" data-act="nw-cover">تمام، أخفي الشاشة</button></div>';
+function renderNwTurn() {
+  const it = S.nwDeck[S.nwIdx % S.nwDeck.length];
+  const head = S.nwStarted
+    ? '<div class="timer" id="nwtimer">' + num(S.left) + '</div>'
+    : '<button class="btn primary" data-act="nw-start">ابدأ المؤقت</button>';
+  const acts = S.nwStarted
+    ? '<div class="btnrow"><button class="btn no" data-act="nw-miss">عدّيها</button>' +
+      '<button class="btn ok" data-act="nw-hit">عرفوها</button></div>' +
+      '<button class="btn ghost sm" data-act="nw-stop">خلصنا الدور</button>'
+    : '<div class="meta"><span>اقرا الكارت كويس قبل ما تبدأ</span></div>';
+  screen(
+    topbar(pill(esc(S.team === 0 ? 'فريق أ' : 'فريق ب'), 'red'), pill('جولة ' + num(S.round))) +
+    head +
+    '<div class="qcard nw"><div class="band"><span>' + esc(it.cat) + '</span><span>اشرح من غير كلام</span></div>' +
+    '<div class="body">' + shot(it.img) +
+    '<p class="prompt small">' + esc(it.prompt) + '</p>' +
+    ansbox(it, true) + '</div></div>' +
+    acts +
+    '<div class="meta"><span>النقاط</span><b id="nwpts">' + num(S.teams[S.team]) + '</b></div>'
+  );
 }
-function nwCover() {
-  app.innerHTML = '<div class="cover"><div class="cover-inner">' +
-    '<div class="who">الموبايل في إيد الشرّاح بس</div>' +
-    '<div class="big">' + TEAM_NAMES[S.team] + '</div>' +
-    '<p class="note">الشاشة مقفولة عن الفريق. لما يكون جاهز، دوس ابدأ والوقت هيجري.</p>' +
-    '<button class="btn primary" data-act="nw-start" style="width:100%;max-width:320px">ابدأ ' + fmtSec(S.seconds) + '</button>' +
-    '</div></div>';
+function lockScreen() {
+  try { if ('wakeLock' in navigator) navigator.wakeLock.request('screen').then(l => { S.wakeLock = l; }).catch(() => {}); } catch (e) {}
 }
-function nwRound() {
-  S.nwScore = 0; S.remaining = S.seconds; S.nwRunning = true;
-  keepAwake();
-  paintRound();
-  if (S.timer) clearInterval(S.timer);
-  S.timer = setInterval(function () {
-    S.remaining--;
-    if (S.remaining <= 0) { S.remaining = 0; paintTimer(); return nwEndTurn(); }
-    paintTimer();
+function unlockScreen() { try { if (S.wakeLock) { S.wakeLock.release(); S.wakeLock = null; } } catch (e) {} }
+function nwBegin() {
+  S.nwStarted = true; S.left = S.seconds;
+  renderNwTurn(); lockScreen();
+  clearInterval(S.timer);
+  S.timer = setInterval(() => {
+    S.left--;
+    const t = $('#nwtimer');
+    if (t) {
+      t.textContent = num(S.left);
+      if (S.left <= 10) t.classList.add('warn');
+    }
+    if (S.left <= 10 && S.left > 0) sfx('tick');
+    if (S.left <= 0) nwEndTurn();
   }, 1000);
 }
-function paintRound() {
-  const it = S.deck[S.nwIdx % S.deck.length];
-  app.innerHTML = '<div class="game">' +
-    '<div class="roundtop"><div class="timer" id="timer">' + fmtSec(S.remaining) + '</div>' +
-    '<div class="pill" id="nwscore">' + TEAM_NAMES[S.team] + ' · ' + num(S.nwScore) + '</div></div>' +
-    '<div class="bar"><i id="bar" style="width:100%"></i></div>' +
-    '<div class="qcard"><span class="tag" id="nwtag">' + esc(it.cat) + '</span>' +
-    '<p class="prompt" id="nwprompt">' + esc(it.prompt) + '</p></div>' +
-    '<div class="btnrow"><button class="btn no" data-act="nw-skip">عدّيها</button>' +
-    '<button class="btn ok" data-act="nw-hit">عرفوها</button></div>' +
-    '<button class="btn ghost" data-act="nw-end">اقفل الدور</button></div>';
-}
-function paintTimer() {
-  const t = document.getElementById('timer');
-  if (t) { t.textContent = fmtSec(S.remaining); t.className = 'timer' + (S.remaining <= 10 ? ' low' : ''); }
-  const b = document.getElementById('bar');
-  if (b) b.style.width = Math.max(0, Math.min(100, S.remaining / S.seconds * 100)) + '%';
-}
-function nwNext(hit) {
-  if (hit) { S.nwScore++; S.teams[S.team]++; }
+function nwNextCard() {
   S.nwIdx++;
-  const it = S.deck[S.nwIdx % S.deck.length];
-  const p = document.getElementById('nwprompt'), tg = document.getElementById('nwtag'), sc = document.getElementById('nwscore');
-  if (p) p.textContent = it.prompt;
-  if (tg) tg.textContent = it.cat;
-  if (sc) sc.textContent = TEAM_NAMES[S.team] + ' · ' + num(S.nwScore);
-  if (navigator.vibrate) { try { navigator.vibrate(hit ? 18 : 8); } catch (e) {} }
+  if (S.nwIdx >= S.nwDeck.length) { S.nwDeck = shuffle(nwPool()); S.nwIdx = 0; }
+  renderNwTurn();
 }
 function nwEndTurn() {
-  if (S.timer) { clearInterval(S.timer); S.timer = null; }
-  if (S.wl) { try { S.wl.release(); } catch (e) {} S.wl = null; }
-  const played = S.team, other = played === 0 ? 1 : 0;
-  app.innerHTML = topbar(backBtn(), '') +
-    '<h1>خلص الدور</h1>' +
-    '<p class="lede">' + TEAM_NAMES[played] + ' جاب ' + num(S.nwScore) + ' في الدور ده.</p>' +
-    '<div class="board">' +
-    '<div class="row' + (S.teams[0] >= S.teams[1] && S.teams[0] > 0 ? ' win' : '') + '"><span>' + TEAM_NAMES[0] + '</span><b>' + num(S.teams[0]) + '</b></div>' +
-    '<div class="row' + (S.teams[1] > S.teams[0] ? ' win' : '') + '"><span>' + TEAM_NAMES[1] + '</span><b>' + num(S.teams[1]) + '</b></div></div>' +
-    '<div class="btnrow" style="margin-top:16px"><button class="btn ghost" data-act="home">الرئيسية</button>' +
-    '<button class="btn primary" data-act="nw-next">دور ' + TEAM_NAMES[other] + '</button></div>';
+  clearInterval(S.timer); S.timer = null; unlockScreen();
+  sfx('win'); confetti(30);
+  const rows = ['فريق أ', 'فريق ب'].map((p, i) =>
+    '<div class="row' + (S.teams[i] > S.teams[1 - i] ? ' win' : '') + '"><span>' + p + '</span><b>' + num(S.teams[i]) + '</b></div>').join('');
+  screen(
+    topbar(backBtn(), pill('الدور خلص')) +
+    '<h1>' + num(S.teams[S.team]) + ' نقطة</h1>' +
+    '<p class="lede">' + esc(S.team === 0 ? 'فريق أ' : 'فريق ب') + ' خلص دوره. النتيجة دلوقتي:</p>' +
+    '<div class="board">' + rows + '</div>' +
+    '<div class="btnrow" style="margin-top:10px"><button class="btn ghost" data-act="nw-finish">اقفل اللعبة</button>' +
+    '<button class="btn primary" data-act="nw-next-team">الدور على ' + (S.team === 0 ? 'فريق ب' : 'فريق أ') + '</button></div>'
+  );
+  S.nwStarted = false;
+}
+function nwNextTeam() {
+  S.team = 1 - S.team;
+  if (S.team === 0) S.round++;
+  renderNwCover();
+}
+function nwFinish() {
+  const best = Math.max(S.teams[0], S.teams[1]);
+  const winner = S.teams[0] === S.teams[1] ? 'تعادل' : (S.teams[0] > S.teams[1] ? 'فريق أ' : 'فريق ب');
+  confetti(80); sfx('win');
+  screen(topbar(backBtn(), '') +
+    '<h1>' + (winner === 'تعادل' ? 'تعادل!' : 'الكسبان: ' + winner) + '</h1>' +
+    '<div class="board"><div class="row"><span>فريق أ</span><b>' + num(S.teams[0]) + '</b></div>' +
+    '<div class="row"><span>فريق ب</span><b>' + num(S.teams[1]) + '</b></div></div>' +
+    '<div class="btnrow" style="margin-top:10px"><button class="btn ghost" data-act="home">الرئيسية</button>' +
+    '<button class="btn primary" data-act="nw-again">لعبة تانية</button></div>');
 }
 
-/* ---------- التوجيه ---------- */
-document.addEventListener('click', function (e) {
-  const el = e.target.closest('[data-act]'); if (!el) return;
+/* ---------- الأحداث ---------- */
+function toggleSound() {
+  if (!window.SFX) return;
+  window.SFX.setMuted(!window.SFX.isMuted());
+  const b = $('#sndbtn'), now = window.SFX.isMuted();
+  if (b) { b.textContent = now ? 'صامت' : 'صوت'; b.setAttribute('aria-label', now ? 'شغّل الصوت' : 'اقفل الصوت'); }
+}
+function playVideo(el) {
+  const id = el.dataset.id, st = +el.dataset.start || 0, en = +el.dataset.end || 0;
+  const q = '?autoplay=1&rel=0&modestbranding=1&playsinline=1' + (st ? '&start=' + st : '') + (en ? '&end=' + en : '');
+  el.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + esc(id) + q + '" title="فيديو الإجابة" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+  el.classList.add('playing');
+  el.removeAttribute('data-act');
+  sfx('open');
+}
+function goHome() {
+  clearInterval(S.timer); S.timer = null; unlockScreen();
+  renderHome();
+}
+function onClick(e) {
+  if (e.target.closest('a')) return;
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  if (window.SFX) window.SFX.unlock();
   const act = el.dataset.act;
-  if (act === 'home') return renderHome();
-  if (act === 'cat') { S.cat = el.dataset.cat; return renderHome(); }
-  if (act === 'mode') {
-    const m = el.dataset.mode;
-    if (m === 'single') return startSingle();
-    if (m === 'judge') return startJudge();
-    if (m === 'nowords') return startNoWords();
-    return startPass();
-  }
-  if (act === 'hint') { const h = el.parentNode.querySelector('.hint'); if (h) h.hidden = !h.hidden; return; }
-  if (act === 's-ok') { S.score++; S.i++; return renderSingle(); }
-  if (act === 's-no') { S.i++; return renderSingle(); }
-  if (act === 's-again') { S.deck = deckFor(S.cat, 10); S.i = 0; S.score = 0; return renderSingle(); }
-  if (act === 'j-ok') { S.correct++; S.asked++; S.i++; return renderJudge(); }
-  if (act === 'j-no') { S.asked++; S.i++; return renderJudge(); }
-  if (act === 'p-minus') { S.n = Math.max(2, S.n - 1); const p = $('#pn'); if (p) p.textContent = num(S.n); return; }
-  if (act === 'p-plus') { S.n = Math.min(10, S.n + 1); const p = $('#pn'); if (p) p.textContent = num(S.n); return; }
-  if (act === 'p-go') return passStart();
-  if (act === 'p-start') return renderPassTurn();
-  if (act === 'p-ok') { S.players[S.turn].score++; return nextTurn(); }
-  if (act === 'p-no') return nextTurn();
-  if (act === 'p-next') { S.round++; return renderHandoff(); }
-  if (act === 'p-final') return renderBoard(true);
-  if (act === 'p-restart') { S.players = Array.from({ length: S.n }, () => ({ score: 0 })); S.round = 1; S.turn = 0; return renderHandoff(); }
-  if (act === 'nw-minus') { S.seconds = Math.max(30, (S.seconds || 60) - 15); return renderNoWordsSetup(); }
-  if (act === 'nw-plus') { S.seconds = Math.min(180, (S.seconds || 60) + 15); return renderNoWordsSetup(); }
-  if (act === 'nw-go') return nwTurnStart();
-  if (act === 'nw-card') return nwExplainerCard();
-  if (act === 'nw-cover') return nwCover();
-  if (act === 'nw-start') return nwRound();
-  if (act === 'nw-hit') return nwNext(true);
-  if (act === 'nw-skip') return nwNext(false);
-  if (act === 'nw-end') return nwEndTurn();
-  if (act === 'nw-next') { S.team = S.team === 0 ? 1 : 0; return nwTurnStart(); }
-});
+  switch (act) {
+    case 'sound': toggleSound(); return;
+    case 'home': goHome(); return;
+    case 'cat': S.cat = el.dataset.cat; renderHome(); sfx('tap'); return;
+    case 'mode': {
+      sfx('open');
+      const m = el.dataset.mode;
+      if (m === 'single') startSingle();
+      else if (m === 'judge') startJudge();
+      else if (m === 'pass') startPass();
+      else if (m === 'nowords') startNoWords();
+      return;
+    }
+    case 'play': playVideo(el); return;
 
-renderHome();
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
-  });
+    case 's-reveal': revealSingle(); return;
+    case 's-no': S.i++; sfx('wrong'); renderSingle(); return;
+    case 's-ok': S.score++; sfx('correct'); renderSingle(); return;
+    case 's-again': startSingle(); return;
+
+    case 'j-ok': judgeAnswer(true); return;
+    case 'j-no': judgeAnswer(false); return;
+
+    case 'p-minus': if (S.n > 2) { S.n--; el.parentNode.querySelector('.n').textContent = num(S.n); sfx('tap'); } return;
+    case 'p-plus': if (S.n < 12) { S.n++; el.parentNode.querySelector('.n').textContent = num(S.n); sfx('tap'); } return;
+    case 'p-go': sfx('open'); passStart(); return;
+    case 'p-ready': renderPassTurn(); sfx('open'); return;
+    case 'p-skip': scratchDone(); return;
+    case 'p-hit': passScore(true); return;
+    case 'p-miss': passScore(false); return;
+    case 'p-nextround': S.round++; renderHandoff(); return;
+    case 'p-final': renderBoard(true); return;
+    case 'p-again': renderPassSetup(); return;
+
+    case 'nw-minus': if (S.seconds > 30) { S.seconds -= 15; el.parentNode.querySelector('.n').textContent = num(S.seconds); sfx('tap'); } return;
+    case 'nw-plus': if (S.seconds < 180) { S.seconds += 15; el.parentNode.querySelector('.n').textContent = num(S.seconds); sfx('tap'); } return;
+    case 'nw-go': sfx('open'); renderNwCover(); return;
+    case 'nw-ready': renderNwTurn(); sfx('open'); return;
+    case 'nw-start': nwBegin(); sfx('open'); return;
+    case 'nw-hit': S.teams[S.team]++; sfx('correct'); buzz(16); nwNextCard(); return;
+    case 'nw-miss': sfx('wrong'); nwNextCard(); return;
+    case 'nw-stop': nwEndTurn(); return;
+    case 'nw-next-team': sfx('open'); nwNextTeam(); return;
+    case 'nw-finish': nwFinish(); return;
+    case 'nw-again': startNoWords(); return;
+    default: sfx('tap');
+  }
 }
+
+/* ---------- البداية ---------- */
+function boot() {
+  renderHome();
+  document.addEventListener('click', onClick);
+  document.addEventListener('pointerdown', function once() {
+    if (window.SFX) window.SFX.unlock();
+    document.removeEventListener('pointerdown', once);
+  });
+  const sp = document.getElementById('splash');
+  if (sp) setTimeout(() => { sp.classList.add('out'); setTimeout(() => { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 500); }, 1150);
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
