@@ -1,6 +1,6 @@
-const CACHE = 'eh-elfeh-v7';
+const CACHE = 'eh-elfeh-v8';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/content.js', 'js/sound.js', 'manifest.webmanifest',
-  'fonts/aref-ar.woff2', 'fonts/cairo-ar.woff2',
+  'fonts/baloo-ar.woff2', 'fonts/cairo-ar.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'media/m1-q.jpg', 'media/m2-q.jpg', 'media/m3-q.jpg', 'media/m4-q.jpg', 'media/m5-q.jpg', 'media/m6-q.jpg', 'media/m7-q.jpg',
   'media/m1-a.jpg', 'media/m2-a.jpg', 'media/m3-a.jpg', 'media/m4-a.jpg', 'media/m5-a.jpg',

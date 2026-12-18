@@ -3,9 +3,9 @@
 const $ = (s, el) => (el || document).querySelector(s);
 const app = document.getElementById('app');
 const ALL = (window.ITEMS || []).slice();
-const CATS = ['الكل', 'مثل', 'فيلم', 'مين قال', 'فزورة', 'ميم', 'جملة'];
+const CATS = ['الكل', 'ميم', 'مثل', 'جملة'];
 const AR = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-const num = n => String(n).replace(/\d/g, d => AR[+d]);
+const num = n => (+n === 0 ? '0' : String(n).replace(/\d/g, d => AR[+d]));
 const S = {
   cat: 'الكل', mode: null, deck: [], i: 0, score: 0, correct: 0, asked: 0,
   players: [], scores: [], turn: 0, round: 1, n: 4, seconds: 60,
@@ -106,9 +106,9 @@ function renderHome() {
   const chips = CATS.map(c =>
     '<button class="chip' + (S.cat === c ? ' on' : '') + '" data-act="cat" data-cat="' + esc(c) + '">' +
     esc(c) + (c !== 'الكل' ? '<b>' + num(counts[c]) + '</b>' : '') + '</button>').join('');
-  const cards = MODES.map(m =>
+  const cards = shuffle(MODES).map((m, mi) =>
     '<button class="mode ' + m.cls + '" data-act="mode" data-mode="' + m.key + '">' +
-    '<span class="band"><span class="n">' + m.n + '</span><span class="ic"></span></span>' +
+    '<span class="band"><span class="n">' + num(mi + 1) + '</span></span>' +
     '<span class="body"><span class="txt"><span class="name">' + m.name + '</span>' +
     '<span class="desc">' + m.desc + '</span></span></span></button>').join('');
   screen(
@@ -144,17 +144,20 @@ function renderSingle() {
     topbar(backBtn(), pill('سؤال ' + num(S.i + 1) + ' من ' + num(S.deck.length))) +
     qCard(it) +
     '<div class="answer hidden" id="ans">' + ansbox(it, true) + mediaBlock(it) + '<span class="tapme">دوس اكشف لما تكون جاهز</span></div>' +
+    '<div class="actions">' +
     '<button class="btn primary" data-act="s-reveal" id="reveal">اكشف الإجابة</button>' +
     '<div class="btnrow" id="judgebtns" style="display:none">' +
     '<button class="btn no" data-act="s-no">معرفتش</button>' +
     '<button class="btn ok" data-act="s-ok">عرفت</button></div>' +
-    '<div class="meta"><span>عرفت لحد دلوقتي</span><b id="score">' + num(S.score) + '</b></div>'
+    '<div class="scorebar"><span class="lbl">عرفت لحد دلوقتي</span>' +
+    '<span class="val"><b id="score">' + S.score + '</b><i>من ' + S.deck.length + '</i></span></div></div>'
   );
 }
 function revealSingle() {
   const a = $('#ans'), b = $('#reveal'), j = $('#judgebtns');
   if (!a || !a.classList.contains('hidden')) return;
   a.classList.remove('hidden'); a.classList.add('revealed');
+  const qc = $('.qcard'); if (qc) qc.classList.add('revealed');
   if (b) b.style.display = 'none';
   if (j) j.style.display = 'flex';
   sfx('stamp'); buzz(14);

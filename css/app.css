@@ -1,4 +1,4 @@
-@font-face{font-family:Aref;src:url('../fonts/aref-ar.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:Baloo;src:url('../fonts/baloo-ar.woff2') format('woff2');font-weight:700;font-display:swap}
 @font-face{font-family:Cairo;src:url('../fonts/cairo-ar.woff2') format('woff2');font-weight:900;font-display:swap}
 :root{
   --paper:#EFE0BE; --paper2:#F7EBD2; --ink:#14201F;
@@ -20,17 +20,21 @@ body{
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
 }
 .app{max-width:520px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));min-height:100dvh;display:flex;flex-direction:column}
-.screen{display:flex;flex-direction:column;gap:14px;animation:posterOpen .42s ease-out both}
+.screen{display:flex;flex-direction:column;gap:14px;animation:posterOpen .42s ease-out both;min-height:calc(100dvh - 48px)}
+.qcard{margin-block:auto}
+.setup{margin-block:auto}
+.board{margin-block:auto}
+.handoff{flex:1}
 @keyframes posterOpen{from{opacity:0;transform:scaleY(.72);transform-origin:top}to{opacity:1;transform:none}}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding-inline-end:54px}
-.brand{font-family:Aref;font-size:27px;font-weight:700;line-height:1.5;color:var(--ink)}
+.brand{font-family:Baloo;font-size:27px;font-weight:700;line-height:1.5;color:var(--ink)}
 .brand em{font-style:normal;color:var(--red)}
 .back{background:var(--paper2);border:3px solid var(--ink);color:var(--ink);font:inherit;font-size:15px;font-weight:900;padding:7px 14px;border-radius:6px;cursor:pointer;min-height:40px;box-shadow:4px 4px 0 rgba(20,32,31,.18)}
 .back:active{transform:translate(2px,2px);box-shadow:2px 2px 0 rgba(20,32,31,.18)}
 .pill{background:var(--paper2);border:3px solid var(--ink);color:var(--ink);font-size:14px;font-weight:900;padding:5px 12px;border-radius:6px;white-space:nowrap}
 .pill.red{background:var(--red);color:var(--paper2)}
 .pill.teal{background:var(--teal);color:var(--paper2)}
-h1{font-family:Aref;font-size:38px;line-height:1.34;margin:4px 0 0;padding-top:2px;font-weight:700;color:var(--ink)}
+h1{font-family:Baloo;font-size:38px;line-height:1.34;margin:4px 0 0;padding-top:2px;font-weight:700;color:var(--ink)}
 .lede{color:var(--dim);font-size:15px;line-height:1.75;margin:0;font-weight:900}
 .btn{
   display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:64px;
@@ -69,7 +73,7 @@ h1{font-family:Aref;font-size:38px;line-height:1.34;margin:4px 0 0;padding-top:2
 .mode .band .n{font-size:14px;font-weight:900;letter-spacing:1px}
 .mode .band .ic{width:12px;height:12px;border-radius:50%;background:currentColor;opacity:.85;display:block}
 .mode .body{display:flex;align-items:flex-start;gap:10px;padding:12px 14px 0}
-.mode .name{font-family:Aref;font-size:26px;font-weight:700;line-height:1.75;display:block}
+.mode .name{font-family:Baloo;font-size:26px;font-weight:700;line-height:1.75;display:block}
 .mode .desc{font-size:13px;font-weight:900;color:var(--dim);line-height:1.65;margin-top:9px;display:block}
 .m1 .band{background:var(--red)}
 .m2 .band{background:var(--teal)}
@@ -82,19 +86,21 @@ h1{font-family:Aref;font-size:38px;line-height:1.34;margin:4px 0 0;padding-top:2
   animation:stampIn .4s var(--spring) both}
 .qcard .band{display:flex;align-items:center;justify-content:space-between;background:var(--red);color:var(--paper2);padding:7px 14px;font-size:13px;font-weight:900;letter-spacing:1px}
 .qcard .body{padding:16px 16px 18px}
-.qcard .prompt{font-family:Aref;font-size:30px;line-height:1.5;font-weight:700;margin:0;animation:paintIn .5s ease-out both;overflow-wrap:anywhere}
+.qcard .prompt{font-family:Cairo;font-size:25px;line-height:1.65;font-weight:900;margin:0;animation:paintIn .5s ease-out both;overflow-wrap:anywhere}
 .qcard .hint{font-size:13.5px;font-weight:900;color:var(--dim);margin:6px 0 0;line-height:1.6}
 @keyframes paintIn{from{opacity:0;transform:translateY(6px);clip-path:inset(0 100% 0 0)}to{opacity:1;transform:none;clip-path:inset(0 0 0 0)}}
 @keyframes stampIn{0%{opacity:0;transform:scale(1.12) rotate(-1.2deg)}60%{opacity:1;transform:scale(.98) rotate(.3deg)}100%{transform:none}}
 .qcard.judge .ansbox{margin-top:12px;border-top:3px double var(--ink);padding-top:10px;display:flex;flex-direction:column;gap:2px}
 .qcard.judge .ansbox .lbl{font-size:12px;font-weight:900;color:var(--dim)}
-.qcard.judge .ansbox .val{font-family:Aref;font-size:27px;font-weight:700;color:var(--red);line-height:1.3}
+.qcard.judge .shot{display:none}
+.qcard.judge .answer .shot.big img{max-height:24vh}
+.qcard.judge .ansbox .val{font-family:Cairo;font-size:24px;font-weight:900;color:var(--red);line-height:1.45}
 .answer{
   background:var(--paper2);border:4px solid var(--ink);border-radius:8px;padding:22px 18px;text-align:center;
   display:flex;flex-direction:column;gap:6px;min-height:130px;justify-content:center;position:relative;
 }
 .answer .lbl{font-size:12px;font-weight:900;color:var(--dim);letter-spacing:1px}
-.answer .val{font-family:Aref;font-size:38px;font-weight:700;color:var(--red);line-height:1.3}
+.answer .val{font-family:Cairo;font-size:30px;font-weight:900;color:var(--red);line-height:1.45}
 .answer .src{font-size:13px;font-weight:900;color:var(--dim)}
 .answer .tapme{font-size:12.5px;font-weight:900;color:var(--dim)}
 .answer.hidden .val,.answer.hidden .src{display:none}
@@ -104,7 +110,7 @@ h1{font-family:Aref;font-size:38px;line-height:1.34;margin:4px 0 0;padding-top:2
 /* ---------- امسح بإيدك (عالمكشوف) ---------- */
 .scratch{position:relative;border:4px solid var(--ink);border-radius:8px;overflow:hidden;background:var(--paper2);min-height:170px}
 .scratch .under{position:relative;z-index:1;padding:26px 18px;text-align:center;display:flex;flex-direction:column;gap:4px;justify-content:center;min-height:170px}
-.scratch .under .val{font-family:Aref;font-size:38px;font-weight:700;color:var(--red);line-height:1.3}
+.scratch .under .val{font-family:Cairo;font-size:31px;font-weight:900;color:var(--red);line-height:1.45}
 .scratch .under .lbl{font-size:12px;font-weight:900;color:var(--dim)}
 .scratch canvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;touch-action:none;transition:opacity .35s}
 .scratch canvas.gone{opacity:0;pointer-events:none}
@@ -125,7 +131,7 @@ h1{font-family:Aref;font-size:38px;line-height:1.34;margin:4px 0 0;padding-top:2
 /* ---------- سلّم الموبايل ---------- */
 .handoff{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:18px 0;animation:posterOpen .35s ease-out both}
 .handoff .who{font-size:17px;color:var(--dim);font-weight:900}
-.handoff .name{font-family:Aref;font-size:50px;font-weight:700;color:var(--red);line-height:1.2;animation:stampDown .45s var(--spring) both}
+.handoff .name{font-family:Baloo;font-size:50px;font-weight:700;color:var(--red);line-height:1.2;animation:stampDown .45s var(--spring) both}
 .handoff .note{font-size:14.5px;color:var(--dim);line-height:1.7;max-width:320px;margin:0;font-weight:900}
 
 /* ---------- الشاشة المقفولة ---------- */
@@ -133,7 +139,7 @@ h1{font-family:Aref;font-size:38px;line-height:1.34;margin:4px 0 0;padding-top:2
   background:radial-gradient(circle, rgba(20,32,31,.06) 1px, transparent 1.2px) 0 0/9px 9px, #EFE0BE;animation:posterOpen .3s ease-out both}
 .cover .inner{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:340px}
 .cover .who{font-size:17px;color:var(--dim);font-weight:900}
-.cover .big{font-family:Aref;font-size:42px;font-weight:700;color:var(--red)}
+.cover .big{font-family:Baloo;font-size:42px;font-weight:700;color:var(--red)}
 .cover .note{font-size:14px;color:var(--dim);line-height:1.7;margin:0;font-weight:900}
 
 /* ---------- اللوحة ---------- */
@@ -163,7 +169,7 @@ h1{font-family:Aref;font-size:38px;line-height:1.34;margin:4px 0 0;padding-top:2
 #splash .wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
 #splash .bar{width:0;height:10px;background:var(--red);animation:barOpen .42s ease-out forwards}
 @keyframes barOpen{to{width:210px}}
-#splash .word{font-family:Aref;font-size:50px;font-weight:700;line-height:1.2;color:var(--ink);opacity:0;animation:paintIn .5s .3s ease-out forwards}
+#splash .word{font-family:Baloo;font-size:50px;font-weight:700;line-height:1.2;color:var(--ink);opacity:0;animation:paintIn .5s .3s ease-out forwards}
 #splash .word em{font-style:normal;color:var(--red)}
 #splash .dot{font-size:13px;font-weight:900;color:var(--dim);opacity:0;animation:fadeUp .4s .5s both}
 @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -175,13 +181,13 @@ h1{font-family:Aref;font-size:38px;line-height:1.34;margin:4px 0 0;padding-top:2
 .shot.big{margin:12px 0 0;box-shadow:5px 5px 0 rgba(20,32,31,.18);animation:stampIn .45s var(--spring) both}
 .qcard .body .shot{margin:0 0 12px}
 .answer .ansbox{border-top:0;padding-top:0;margin-top:0;text-align:center}
-.answer.hidden .shot{display:none}
+.answer.hidden .shot,.answer.hidden .vid{display:none}
 .answer .shot.big{margin-top:16px}
 .answer .shot.big img{max-height:38vh;width:auto;max-width:100%;display:block;margin:0 auto}
 .ansbox{display:flex;flex-direction:column;gap:2px;border-top:3px double var(--ink);padding-top:10px;margin-top:12px}
 .ansbox .lbl{font-size:12px;font-weight:900;color:var(--dim);letter-spacing:1px}
-.ansbox .val{font-family:Aref;font-size:27px;font-weight:700;color:var(--red);line-height:1.55;overflow-wrap:anywhere;word-break:break-word}
-.ansbox.big .val{font-size:34px}
+.ansbox .val{font-family:Cairo;font-size:25px;font-weight:900;color:var(--red);line-height:1.5;overflow-wrap:anywhere;word-break:break-word}
+.ansbox.big .val{font-size:30px}
 .ansbox .src{font-size:13px;font-weight:900;color:var(--dim)}
 .qcard.judge .ansbox{margin-top:12px}
 .qcard .prompt.small{font-size:22px;color:var(--dim)}
@@ -204,3 +210,21 @@ h1{font-family:Aref;font-size:38px;line-height:1.34;margin:4px 0 0;padding-top:2
 .screen>*{min-width:0;max-width:100%}
 .answer,.ansbox,.ansbox .val,.vid,.shot,.scratch,.board,.row{min-width:0;max-width:100%}
 .ansbox .val{display:block}
+
+/* ---------- مراجعة الموبايل ---------- */
+.actions{margin-top:auto;display:flex;flex-direction:column;gap:12px;padding-top:6px}
+.scorebar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--paper2);
+  border:3px solid var(--ink);border-radius:8px;padding:7px 14px;box-shadow:4px 4px 0 rgba(20,32,31,.16)}
+.scorebar .lbl{font-size:13.5px;font-weight:900;color:var(--dim)}
+.scorebar .val{display:flex;align-items:baseline;gap:6px}
+.scorebar b{font-family:Cairo;font-size:22px;font-weight:900;color:var(--red);line-height:1}
+.scorebar i{font-style:normal;font-size:13px;font-weight:900;color:var(--dim)}
+.qcard .shot img{width:100%;height:auto;max-height:30vh;object-fit:cover;object-position:center;display:block}
+.answer .shot.big img{max-height:30vh;width:auto;max-width:100%;object-fit:contain;margin:0 auto;display:block}
+@media (max-height:760px){.qcard .shot img{max-height:26vh}.answer .shot.big img{max-height:24vh}
+  .qcard .prompt{font-size:26px}h1{font-size:32px}.mode .name{font-size:23px}}
+.qcard.revealed .shot{display:none}
+.qcard.revealed .prompt{font-size:21px;color:var(--dim)}
+@media (max-height:760px){.qcard .shot img{max-height:24vh}.answer .shot.big img{max-height:26vh}
+  .qcard .prompt{font-size:22px}.ansbox.big .val{font-size:26px}.answer .val{font-size:26px}
+  .scratch .under .val{font-size:26px}}
