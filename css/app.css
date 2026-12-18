@@ -75,7 +75,7 @@ h1{font-size:30px;line-height:1.25;margin:6px 0 8px;font-weight:800;letter-spaci
 .scorebar{display:flex;gap:8px;font-size:13px;color:var(--dim)}
 .scorebar b{color:var(--ink)}
 .pass-screen{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:24px 8px}
-.pass-screen .who{font-size:13px;color:var(--dim);letter-spacing:.4px}
+.pass-screen .who{font-size:13px;color:var(--dim);letter-spacing:.4px;white-space:nowrap}
 .pass-screen .name{font-size:32px;font-weight:800;color:var(--gold)}
 .pass-screen .note{color:var(--dim);font-size:13.5px;line-height:1.7;max-width:280px}
 .board{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px}
