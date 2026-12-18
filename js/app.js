@@ -192,7 +192,7 @@ function startSingle() {
 function renderSingle() {
   if (S.i >= S.deck.length) return renderSingleEnd();
   const it = S.deck[S.i];
-  app.innerHTML = topbar(backBtn(), '<span class="pill">' + num(S.i + 1) + ' / ' + num(S.deck.length) + '</span>') +
+  app.innerHTML = topbar(backBtn(), '<span class="pill">سؤال ' + num(S.i + 1) + ' من ' + num(S.deck.length) + '</span>') +
     '<div class="game">' + qCard(it) +
     '<div class="btnrow"><button class="btn no" data-act="s-no">معرفتش</button><button class="btn ok" data-act="s-ok">عرفت</button></div>' +
     '<div class="meta"><span>عرفت <b>' + num(S.score) + '</b></span><span>' + esc(S.cat) + '</span></div></div>';
@@ -287,10 +287,17 @@ function fmtSec(s) { return num(Math.max(0, s)) + ' ث'; }
 function keepAwake() {
   try { if ('wakeLock' in navigator && !S.wl) navigator.wakeLock.request('screen').then(w => { S.wl = w; }).catch(() => {}); } catch (e) {}
 }
+function nwPool() {
+  var src = (S.cat === 'الكل' || S.cat === 'فزورة' || S.cat === 'ميديا') ? ALL.slice() : ALL.filter(x => x.cat === S.cat);
+  var ok = src.filter(x => x.cat !== 'فزورة');
+  S.nwFallback = ok.length !== src.length && S.cat === 'فزورة';
+  if (!ok.length) { S.nwFallback = true; ok = ALL.filter(x => x.cat !== 'فزورة'); }
+  return ok;
+}
 function startNoWords() {
   S.mode = 'nowords'; S.teams = [0, 0]; S.team = 0; S.nwIdx = 0;
   S.seconds = S.seconds || 60;
-  S.deck = deckFor(S.cat, 999);
+  S.deck = shuffle(nwPool());
   if (!S.deck.length) { toast('مفيش أسئلة في القسم ده'); return; }
   renderNoWordsSetup();
 }
@@ -301,6 +308,7 @@ function renderNoWordsSetup() {
     '<div class="setup"><span>مدة الدور</span><div class="stepper">' +
     '<button data-act="nw-minus" aria-label="أقل">−</button><span class="n">' + fmtSec(S.seconds) + '</span>' +
     '<button data-act="nw-plus" aria-label="أكتر">+</button></div></div>' +
+    (S.nwFallback ? '<p class="foot" style="padding-top:12px">الفزازير مش بتنفع بالإيماء، فالوضع ده بياخد من الأمثال والأفيهات بس.</p>' : '') +
     '<p class="foot" style="padding-top:12px">الشرّاح بيشوف الإفيه لوحده، والشاشة بتتغطى قبل ما الدور يبدأ.</p>' +
     '<div class="btnrow" style="margin-top:16px"><button class="btn primary" data-act="nw-go">يلا بينا</button></div>';
 }
