@@ -81,7 +81,7 @@ function scratchAnswer(it) {
   return '<div class="scratch" data-scratch>' +
     '<div class="answer"><span class="lbl">الإجابة</span><span class="val">' + esc(it.answer) + '</span>' +
     (it.src ? '<span class="film">' + esc(it.src) + '</span>' : '') + '</div>' +
-    '<canvas></canvas><div class="scratch-note">امسح بإيدك ✳</div></div>' +
+    '<canvas></canvas></div>' +
     '<div class="btnrow" style="margin-top:10px">' +
     '<button class="btn small ghost" data-act="reset">امسح تاني</button>' +
     '<button class="btn small ghost" data-act="reveal">اكشف</button></div>';
@@ -141,6 +141,7 @@ function mountScratch(scope, onReveal) {
   function reveal() {
     if (done) return; done = true;
     canvas.classList.add('gone');
+    if (navigator.vibrate) { try { navigator.vibrate(14); } catch (e) {} }
     if (note) note.style.opacity = '0';
     wrap.classList.add('revealed');
     if (onReveal) onReveal();
