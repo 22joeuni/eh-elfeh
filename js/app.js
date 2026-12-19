@@ -6,6 +6,33 @@ const ALL = (window.ITEMS || []).slice();
 const CATS = ['الكل', 'ميم', 'مثل', 'جملة'];
 const AR = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 const num = n => (+n === 0 ? '0' : String(n).replace(/\d/g, d => AR[+d]));
+
+/* ---------- مطابقة الإجابة المصرية ---------- */
+const TASH = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
+function normAr(v) {
+  return String(v == null ? '' : v)
+    .replace(TASH, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/[^\u0621-\u064Aa-zA-Z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+const stripAl = t => t.replace(/(^|\s)ال/g, '$1');
+const looseAr = t => t.replace(/[اوي\s]/g, '');
+function answerMatches(guess, target) {
+  const g = normAr(guess), t = normAr(target);
+  if (!g || !t) return false;
+  if (g === t) return true;
+  const g2 = stripAl(g), t2 = stripAl(t);
+  if (g2 === t2) return true;
+  const g3 = looseAr(g2), t3 = looseAr(t2);
+  if (g3.length >= 2 && g3 === t3 && Math.abs(g.length - t.length) <= 2) return true;
+  return false;
+}
 const S = {
   cat: 'الكل', mode: null, deck: [], i: 0, score: 0, correct: 0, asked: 0,
   players: [], scores: [], turn: 0, round: 1, n: 4, seconds: 60,
@@ -143,26 +170,40 @@ function renderSingle() {
   screen(
     topbar(backBtn(), pill('سؤال ' + num(S.i + 1) + ' من ' + num(S.deck.length))) +
     qCard(it) +
-    '<div class="answer hidden" id="ans">' + ansbox(it, true) + mediaBlock(it) + '<span class="tapme">دوس اكشف لما تكون جاهز</span></div>' +
-    '<div class="actions">' +
-    '<button class="btn primary" data-act="s-reveal" id="reveal">اكشف الإجابة</button>' +
-    '<div class="btnrow" id="judgebtns" style="display:none">' +
-    '<button class="btn no" data-act="s-no">معرفتش</button>' +
-    '<button class="btn ok" data-act="s-ok">عرفت</button></div>' +
+    (mediaBlock(it) ? '<div class="answer hidden" id="ans">' + mediaBlock(it) + '</div>' : '') +
+    '<div class="actions" id="actbox">' +
+    '<div class="guessrow" id="guessrow"><input id="guess" type="text" inputmode="text" dir="rtl" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="اكتب إجابتك هنا"><button class="btn primary" data-act="s-check">اكد</button></div>' +
+    '<button class="btn ghost sm" data-act="s-reveal" id="reveal">مش عارف، وريني الإجابة</button>' +
+    '<div class="verdict" id="verdict"></div>' +
+    '<button class="btn primary" data-act="s-next" id="nextbtn" style="display:none">السؤال اللي بعده</button>' +
     '<div class="scorebar"><span class="lbl">عرفت لحد دلوقتي</span>' +
     '<span class="val"><b id="score">' + S.score + '</b><i>من ' + S.deck.length + '</i></span></div></div>'
   );
+  const inp = $('#guess');
+  if (inp) {
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); checkSingle(false); } });
+    inp.addEventListener('focus', () => setTimeout(() => { try { inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {} }, 350));
+  }
 }
-function revealSingle() {
-  const a = $('#ans'), b = $('#reveal'), j = $('#judgebtns');
-  if (!a || !a.classList.contains('hidden')) return;
-  a.classList.remove('hidden'); a.classList.add('revealed');
+function checkSingle(skip) {
+  const it = S.deck[S.i]; if (!it) return;
+  const inp = $('#guess');
+  const guess = inp ? inp.value : '';
+  if (!skip && !guess.trim()) { toast('اكتب إجابتك الأول'); if (inp) inp.focus(); return; }
+  const ok = skip ? false : answerMatches(guess, it.answer);
+  if (ok) { S.score++; sfx('correct'); buzz(16); } else { sfx('wrong'); }
+  const a = $('#ans'); if (a) { a.classList.remove('hidden'); a.classList.add('revealed'); }
   const qc = $('.qcard'); if (qc) qc.classList.add('revealed');
-  if (b) b.style.display = 'none';
-  if (j) j.style.display = 'flex';
-  sfx('stamp'); buzz(14);
-  const v = $('#ans .shot.big');
-  if (v) v.classList.add('grow');
+  const v = $('#verdict');
+  if (v) {
+    v.className = 'verdict show ' + (ok ? 'good' : 'bad');
+    v.innerHTML = (ok ? 'صح ✔' : (skip ? 'الإجابة الصح:' : 'غلط ✘ — الإجابة الصح:')) +
+      '<span class="ansv">' + esc(it.answer) + '</span>';
+  }
+  const sc = $('#score'); if (sc) sc.textContent = S.score;
+  const gr = $('#guessrow'); if (gr) gr.style.display = 'none';
+  const rv = $('#reveal'); if (rv) rv.style.display = 'none';
+  const nb = $('#nextbtn'); if (nb) nb.style.display = 'block';
 }
 function renderSingleEnd() {
   const pct = S.deck.length ? Math.round(S.score / S.deck.length * 100) : 0;
@@ -239,9 +280,11 @@ function renderPassTurn() {
   screen(
     topbar(pill(esc(S.players[S.turn]), 'red'), pill('جولة ' + num(S.round))) +
     qCard(it) +
+    '<div class="guessrow" id="guessrow"><input id="guess" type="text" inputmode="text" dir="rtl" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="اكتب إجابتك"><button class="btn primary" data-act="p-check">اكد</button></div>' +
     '<div class="scratch" id="sc">' +
     '<div class="under">' + (it.reveal && !it.video ? shot(it.reveal, 'underimg') : '') + ansbox(it, true) + '</div>' +
     '<canvas id="scv"></canvas></div>' +
+    '<div class="verdict" id="verdict"></div>' +
     '<div class="btnrow" id="passbtns" style="display:none">' +
     '<button class="btn no" data-act="p-miss">معرفتش</button>' +
     '<button class="btn ok" data-act="p-hit">عرفت</button></div>' +
@@ -249,7 +292,35 @@ function renderPassTurn() {
     '<div class="meta"><span>امسح الورق بإيدك</span><b>' + esc(S.players[S.turn]) + '</b></div>'
   );
   S.locked = false;
+  const inp = $('#guess');
+  if (inp) {
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); checkPass(); } });
+    inp.addEventListener('focus', () => setTimeout(() => { try { inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {} }, 350));
+  }
   requestAnimationFrame(() => mountScratch());
+}
+function checkPass() {
+  const it = S.deck[S.turn % S.deck.length];
+  const inp = $('#guess');
+  const guess = inp ? inp.value : '';
+  if (!guess.trim()) { toast('اكتب إجابتك الأول'); if (inp) inp.focus(); return; }
+  const ok = answerMatches(guess, it.answer);
+  const v = $('#verdict'), gr = $('#guessrow'), pb = $('#passbtns'), sk = $('#skipscratch');
+  if (gr) gr.style.display = 'none';
+  if (sk) sk.style.display = 'none';
+  if (ok) {
+    sfx('correct'); buzz(16);
+    if (v) { v.className = 'verdict show good'; v.innerHTML = 'صح ✔ — الإجابة: <span class="ansv">' + esc(it.answer) + '</span>'; }
+    if (pb) { pb.style.display = 'flex'; pb.innerHTML = '<button class="btn ok" data-act="p-hit">اللي بعده</button>'; }
+    const cv = $('#scv'); if (cv) cv.classList.add('gone');
+    S.locked = true;
+  } else {
+    sfx('wrong');
+    if (v) { v.className = 'verdict show bad'; v.innerHTML = 'غلط ✘ — الإجابة الصح: <span class="ansv">' + esc(it.answer) + '</span>'; }
+    if (pb) { pb.style.display = 'flex'; pb.innerHTML = '<button class="btn no" data-act="p-miss">اللي بعده</button>'; }
+    const cv = $('#scv'); if (cv) cv.classList.add('gone');
+    S.locked = true;
+  }
 }
 function scratchDone() {
   if (S.locked) return;
@@ -497,9 +568,11 @@ function onClick(e) {
     }
     case 'play': playVideo(el); return;
 
-    case 's-reveal': revealSingle(); return;
+    case 's-reveal': checkSingle(true); return;
+    case 's-check': checkSingle(false); return;
+    case 's-next': S.i++; renderSingle(); return;
     case 's-no': S.i++; sfx('wrong'); renderSingle(); return;
-    case 's-ok': S.score++; sfx('correct'); renderSingle(); return;
+    case 's-ok': S.i++; S.score++; sfx('correct'); renderSingle(); return;
     case 's-again': startSingle(); return;
 
     case 'j-ok': judgeAnswer(true); return;
@@ -509,6 +582,7 @@ function onClick(e) {
     case 'p-plus': if (S.n < 12) { S.n++; el.parentNode.querySelector('.n').textContent = num(S.n); sfx('tap'); } return;
     case 'p-go': sfx('open'); passStart(); return;
     case 'p-ready': renderPassTurn(); sfx('open'); return;
+    case 'p-check': checkPass(); return;
     case 'p-skip': scratchDone(); return;
     case 'p-hit': passScore(true); return;
     case 'p-miss': passScore(false); return;
