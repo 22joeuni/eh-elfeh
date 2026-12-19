@@ -120,7 +120,7 @@ function mediaBlock(it) {
 
 /* ---------- الرئيسية ---------- */
 const MODES = [
-  { key: 'single', cls: 'm1', n: '١', ico: '', name: 'سينجل بائس', desc: 'لوحدك مع الموبايل. اكشف الإجابة وقول عرفت ولا لأ.' },
+  { key: 'single', cls: 'm1', n: '١', ico: '', name: 'سينجل بائس', desc: 'لوحدك مع الموبايل. اكتب إجابتك واللعبة هتصحّحها.' },
   { key: 'judge', cls: 'm2', n: '٢', ico: '', name: 'الحكم نو فير', desc: 'انت الحكم. بتقرا السؤال والإجابة، وبتقرر مين عرف.' },
   { key: 'pass', cls: 'm3', n: '٣', ico: '', name: 'عالمكشوف', desc: 'الموبايل بيلف. كل واحد يمسح بإيده ويكشف إجابته.' },
   { key: 'nowords', cls: 'm4', n: '٤', ico: '', name: 'صوتك ميطلعش', desc: 'فريقين. شرح بالإيماء بس، والوقت بيجري.' }
@@ -254,7 +254,7 @@ function renderPassSetup() {
   screen(
     topbar(backBtn(), pill(esc(S.cat))) +
     '<h1>عالمكشوف</h1>' +
-    '<p class="lede">الموبايل بيلف على اللاعبين. كل واحد ياخده لوحده، يمسح بإيده ويكشف إجابته، ويحسب لنفسه.</p>' +
+    '<p class="lede">الموبايل بيلف على اللاعبين. كل واحد ياخده لوحده، يمسح بإيده ويكشف إجابته، والباقي بيختاروا مين عرف.</p>' +
     '<div class="setup"><span class="lbl">عدد اللاعبين</span><div class="stepper">' +
     '<button data-act="p-minus" aria-label="أقل">−</button><span class="n">' + num(S.n) + '</span>' +
     '<button data-act="p-plus" aria-label="أكتر">+</button></div></div>' +
@@ -271,7 +271,7 @@ function renderHandoff() {
   screen(
     topbar(backBtn(), pill('جولة ' + num(S.round))) +
     '<div class="handoff"><div class="who">سلّم الموبايل لـ</div><div class="name">' + esc(S.players[S.turn]) + '</div>' +
-    '<p class="note">محدش يبص معاك. امسح بإيدك على الورق، وبعدها قول عرفت ولا لأ.</p>' +
+    '<p class="note">محدش يبص معاك. امسح بإيدك على الورق، وأول ما تلمس هيطلعلك تختار مين عرف.</p>' +
     '<button class="btn primary" data-act="p-ready" style="max-width:320px">أنا جاهز</button></div>'
   );
 }
