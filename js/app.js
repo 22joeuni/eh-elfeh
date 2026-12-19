@@ -280,56 +280,43 @@ function renderPassTurn() {
   screen(
     topbar(pill(esc(S.players[S.turn]), 'red'), pill('جولة ' + num(S.round))) +
     qCard(it) +
-    '<div class="guessrow" id="guessrow"><input id="guess" type="text" inputmode="text" dir="rtl" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="اكتب إجابتك"><button class="btn primary" data-act="p-check">اكد</button></div>' +
     '<div class="scratch" id="sc">' +
     '<div class="under">' + (it.reveal && !it.video ? shot(it.reveal, 'underimg') : '') + ansbox(it, true) + '</div>' +
     '<canvas id="scv"></canvas></div>' +
-    '<div class="verdict" id="verdict"></div>' +
-    '<div class="btnrow" id="passbtns" style="display:none">' +
-    '<button class="btn no" data-act="p-miss">معرفتش</button>' +
-    '<button class="btn ok" data-act="p-hit">عرفت</button></div>' +
+    '<div class="whoknew" id="passbtns" style="display:none"></div>' +
     '<button class="btn ghost sm" id="skipscratch" data-act="p-skip">مش عارف تمسح؟ دوس هنا</button>' +
-    '<div class="meta"><span>امسح الورق بإيدك</span><b>' + esc(S.players[S.turn]) + '</b></div>'
+    '<div class="meta" id="passmeta"><span>امسح الورق بإيدك</span><b>' + esc(S.players[S.turn]) + '</b></div>'
   );
   S.locked = false;
-  const inp = $('#guess');
-  if (inp) {
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); checkPass(); } });
-    inp.addEventListener('focus', () => setTimeout(() => { try { inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {} }, 350));
-  }
   requestAnimationFrame(() => mountScratch());
 }
-function checkPass() {
-  const it = S.deck[S.turn % S.deck.length];
-  const inp = $('#guess');
-  const guess = inp ? inp.value : '';
-  if (!guess.trim()) { toast('اكتب إجابتك الأول'); if (inp) inp.focus(); return; }
-  const ok = answerMatches(guess, it.answer);
-  const v = $('#verdict'), gr = $('#guessrow'), pb = $('#passbtns'), sk = $('#skipscratch');
-  if (gr) gr.style.display = 'none';
-  if (sk) sk.style.display = 'none';
-  if (ok) {
-    sfx('correct'); buzz(16);
-    if (v) { v.className = 'verdict show good'; v.innerHTML = 'صح ✔ — الإجابة: <span class="ansv">' + esc(it.answer) + '</span>'; }
-    if (pb) { pb.style.display = 'flex'; pb.innerHTML = '<button class="btn ok" data-act="p-hit">اللي بعده</button>'; }
-    const cv = $('#scv'); if (cv) cv.classList.add('gone');
-    S.locked = true;
-  } else {
-    sfx('wrong');
-    if (v) { v.className = 'verdict show bad'; v.innerHTML = 'غلط ✘ — الإجابة الصح: <span class="ansv">' + esc(it.answer) + '</span>'; }
-    if (pb) { pb.style.display = 'flex'; pb.innerHTML = '<button class="btn no" data-act="p-miss">اللي بعده</button>'; }
-    const cv = $('#scv'); if (cv) cv.classList.add('gone');
-    S.locked = true;
-  }
-}
-function scratchDone() {
+/* عالمكشوف: أول ما يلمس الورق، الإجابة بتتكشف وبوب أب "مين عرف؟" بيطلع */
+function openWhoKnew() {
   if (S.locked) return;
   S.locked = true;
-  const cv = $('#scv'), btns = $('#passbtns'), sk = $('#skipscratch');
-  if (cv) cv.classList.add('gone');
-  if (btns) btns.style.display = 'flex';
-  if (sk) sk.style.display = 'none';
+  const cv = $('#scv'); if (cv) cv.classList.add('gone');
+  const scw = $('#sc'); if (scw) scw.classList.add('reveal');
+  const scr = $('.screen'); if (scr) scr.classList.add('whoopen');
+  const sk = $('#skipscratch'); if (sk) sk.style.display = 'none';
+  const pb = $('#passbtns');
+  const mt = $('#passmeta');
+  if (mt) mt.innerHTML = '<span>اختار مين عرف</span><b>' + esc(S.players[S.turn]) + '</b>';
+  if (!pb) return;
+  pb.innerHTML =
+    '<div class="wk-h">مين اللي عرف؟</div>' +
+    '<div class="wk-grid">' + S.players.map(function (p, i) {
+      return '<button class="btn wk" data-act="p-pick" data-i="' + i + '">' + esc(p) + '</button>';
+    }).join('') + '</div>' +
+    '<button class="btn ghost wk-none" data-act="p-none">محدش عرف</button>';
+  pb.style.display = 'block';
   sfx('stamp'); buzz(14);
+  setTimeout(function () { try { pb.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }, 80);
+}
+function scratchDone() { openWhoKnew(); }
+function passPick(i) {
+  if (i >= 0 && i < S.scores.length) { S.scores[i] += 1; sfx('correct'); buzz(18); }
+  else { sfx('wrong'); }
+  nextTurn();
 }
 function mountScratch() {
   const wrap = $('#sc'), cv = $('#scv');
@@ -352,39 +339,7 @@ function mountScratch() {
   ctx.font = '900 12px Cairo, system-ui, sans-serif';
   ctx.fillText('كشف الإجابة', w / 2, h / 2 + 16);
 
-  const cell = 22, cols = Math.ceil(w / cell), rows = Math.ceil(h / cell);
-  const seen = new Set(); const total = cols * rows;
-  let drawing = false, last = null;
-
-  function mark(x, y, r) {
-    const x0 = Math.max(0, Math.floor((x - r) / cell)), x1 = Math.min(cols - 1, Math.floor((x + r) / cell));
-    const y0 = Math.max(0, Math.floor((y - r) / cell)), y1 = Math.min(rows - 1, Math.floor((y + r) / cell));
-    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) seen.add(cy * cols + cx);
-  }
-  function erase(x, y) {
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath(); ctx.arc(x, y, 24, 0, 7); ctx.fill();
-    if (last) { ctx.lineWidth = 48; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(0,0,0,1)'; ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(x, y); ctx.stroke(); }
-    ctx.globalCompositeOperation = 'source-over';
-    mark(x, y, 26);
-    last = { x: x, y: y };
-    if (seen.size / total >= 0.5) scratchDone();
-  }
-  function pos(e) {
-    const r = cv.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  }
-  cv.addEventListener('pointerdown', e => {
-    e.preventDefault(); drawing = true; last = null;
-    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
-    const p = pos(e); erase(p.x, p.y); sfx('erase');
-  });
-  cv.addEventListener('pointermove', e => {
-    if (!drawing) return; e.preventDefault();
-    const p = pos(e); erase(p.x, p.y);
-  });
-  cv.addEventListener('pointerup', e => { drawing = false; last = null; });
-  cv.addEventListener('pointercancel', () => { drawing = false; last = null; });
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); sfx('erase'); openWhoKnew(); });
 }
 function passScore(hit) {
   S.scores[S.turn] += hit ? 1 : 0;
@@ -582,10 +537,9 @@ function onClick(e) {
     case 'p-plus': if (S.n < 12) { S.n++; el.parentNode.querySelector('.n').textContent = num(S.n); sfx('tap'); } return;
     case 'p-go': sfx('open'); passStart(); return;
     case 'p-ready': renderPassTurn(); sfx('open'); return;
-    case 'p-check': checkPass(); return;
-    case 'p-skip': scratchDone(); return;
-    case 'p-hit': passScore(true); return;
-    case 'p-miss': passScore(false); return;
+    case 'p-skip': openWhoKnew(); return;
+    case 'p-pick': passPick(parseInt(el.dataset.i, 10)); return;
+    case 'p-none': passPick(-1); return;
     case 'p-nextround': S.round++; renderHandoff(); return;
     case 'p-final': renderBoard(true); return;
     case 'p-again': renderPassSetup(); return;
